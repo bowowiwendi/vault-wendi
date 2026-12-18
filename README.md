@@ -32,9 +32,9 @@ npx wrangler d1 create vault-db
 npx wrangler deploy
 ```
 
-Catatan deployment saat ini: kuota D1 gratis akun penuh (10/10), jadi prototipe ini
-memakai ulang database `wmail-db` dengan tabel terpisah berawalan `vault_`
-(`vault_users`, `vault_sessions`, `vault_items`). Skema dibuat otomatis saat request pertama.
+Catatan deployment saat ini: memakai database D1 khusus `vault-db`
+(tabel `vault_users`, `vault_sessions`, `vault_items`), terpisah dari Wesh Mail.
+Skema dibuat otomatis saat request pertama.
 `deploy.py` adalah jalur deploy via API v4 yang dipakai di sini; kunci dibaca dari
 `~/workspace/.env` dan tidak pernah dicetak.
 
