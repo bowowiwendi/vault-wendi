@@ -22,7 +22,15 @@ Kalau kata sandi utama hilang, vault hilang selamanya.</p>
 <input id="f-name" placeholder="Nama (mis. Gmail)"><input id="f-user" placeholder="Username">
 <input id="f-pass" placeholder="Kata sandi"><textarea id="f-notes" placeholder="Catatan"></textarea>
 <button onclick="saveItem()">Simpan (terenkripsi di browser)</button></div>
-<div id="items"></div></div>
+<div id="items"></div>
+<h2>API key untuk MCP / agen</h2>
+<p><small>API key hanya untuk <b>autentikasi</b> ke API. Dekripsi item tetap butuh
+kata sandi utama lokal di MCP — API key saja tidak bisa membuka isi vault.
+Key hanya tampil sekali; server hanya menyimpan hash-nya.</small></p>
+<input id="k-name" placeholder="Nama key (mis. MCP AX)">
+<button onclick="createKey()">Buat API key</button>
+<p id="k-new" style="word-break:break-all"></p>
+<div id="keys"></div></div>
 <script>
 const ITER=600000; let token=localStorage.getItem('vt')||'', key=null, editId=null;
 const enc=new TextEncoder(), dec=new TextDecoder();
@@ -49,7 +57,7 @@ async function login(){try{const email=$('email').value.trim().toLowerCase(),pw=
  const d=await derive(pw,unb64(pre.salt),pre.iterations);
  const r=await api('/api/login',{method:'POST',body:JSON.stringify({email,authHash:d.authHash})});
  token=r.token; localStorage.setItem('vt',token); key=d.aes;
- $('auth').style.display='none'; $('app').style.display='block'; loadItems();
+ $('auth').style.display='none'; $('app').style.display='block'; loadItems(); loadKeys();
 }catch(e){$('msg').textContent='Gagal masuk: '+e.message;}}
 function logout(){token='';key=null;localStorage.removeItem('vt');location.reload();}
 function showForm(){$('form').style.display='block';}
@@ -73,6 +81,16 @@ async function loadItems(){const {items}=await api('/api/items');const box=$('it
   u.onclick=()=>{editId=it.id;$('f-name').value=o.name||'';$('f-user').value=o.username||'';$('f-pass').value=o.password||'';$('f-notes').value=o.notes||'';showForm();};
   d.onclick=async()=>{if(confirm('Hapus item ini?')){await api('/api/items/'+it.id,{method:'DELETE'});loadItems();}};
   box.appendChild(div);}}
+async function createKey(){try{const r=await api('/api/api-keys',{method:'POST',body:JSON.stringify({name:$('k-name').value||'MCP'})});
+ $('k-new').innerHTML='<b>Simpan sekarang, hanya tampil sekali:</b><br>';const s=document.createElement('span');s.textContent=r.apiKey;$('k-new').appendChild(s);
+ const b=document.createElement('button');b.textContent='Salin API key';b.onclick=()=>navigator.clipboard.writeText(r.apiKey);$('k-new').appendChild(b);
+ loadKeys();}catch(e){$('k-new').textContent='Gagal: '+e.message;}}
+async function loadKeys(){try{const {keys}=await api('/api/api-keys');const box=$('keys');box.innerHTML='';
+ for(const k of keys){const div=document.createElement('div');div.className='card';
+  div.innerHTML='<b></b><br><small></small><div class="row"><button>Cabut key</button></div>';
+  div.querySelector('b').textContent=k.name;div.querySelector('small').textContent=k.prefix+'… · dibuat '+k.created+(k.last_used?' · terakhir dipakai '+k.last_used:'');
+  div.querySelector('button').onclick=async()=>{if(confirm('Cabut API key ini? Agen yang memakainya langsung ditolak.')){await api('/api/api-keys/'+k.id,{method:'DELETE'});loadKeys();}};
+  box.appendChild(div);}}catch(e){}}
 </script></body></html>`;
 
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json'}});
@@ -85,12 +103,21 @@ async function ensureSchema(db){
   db.prepare(`CREATE TABLE IF NOT EXISTS vault_users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,salt TEXT NOT NULL,iterations INTEGER NOT NULL,auth_hash TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP)`),
   db.prepare(`CREATE TABLE IF NOT EXISTS vault_sessions(token_hash TEXT PRIMARY KEY,user_id INTEGER NOT NULL,expires INTEGER NOT NULL)`),
   db.prepare(`CREATE TABLE IF NOT EXISTS vault_items(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,iv TEXT NOT NULL,ciphertext TEXT NOT NULL,updated TEXT DEFAULT CURRENT_TIMESTAMP)`),
+  db.prepare(`CREATE TABLE IF NOT EXISTS vault_api_keys(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,name TEXT NOT NULL,key_hash TEXT UNIQUE NOT NULL,prefix TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP,last_used TEXT)`),
  ]);}
+// Autentikasi: token sesi web ATAU API key (prefix vw_).
+// API key HANYA autentikasi; dekripsi tetap kata sandi utama lokal klien.
+// Mengembalikan {uid, via:'session'|'apikey'} atau null.
 async function authUser(req,db){
  const t=(req.headers.get('authorization')||'').replace('Bearer ','');
  if(!t) return null;
+ if(t.startsWith('vw_')){
+  const row=await db.prepare('SELECT id,user_id FROM vault_api_keys WHERE key_hash=?').bind(await sha256(t)).first();
+  if(!row) return null;
+  await db.prepare("UPDATE vault_api_keys SET last_used=CURRENT_TIMESTAMP WHERE id=?").bind(row.id).run();
+  return {uid:row.user_id,via:'apikey'};}
  const row=await db.prepare('SELECT user_id,expires FROM vault_sessions WHERE token_hash=?').bind(await sha256(t)).first();
- return row && row.expires>Date.now() ? row.user_id : null;}
+ return row && row.expires>Date.now() ? {uid:row.user_id,via:'session'} : null;}
 
 export default { async fetch(req,env){
  const url=new URL(req.url), db=env.DB;
@@ -116,8 +143,31 @@ export default { async fetch(req,env){
    await db.prepare('INSERT INTO vault_sessions(token_hash,user_id,expires) VALUES(?,?,?)')
      .bind(await sha256(token),u.id,Date.now()+7*864e5).run();
    return json({token});}
-  const uid=await authUser(req,db);
-  if(!uid) return json({error:'belum masuk'},401);
+  const auth=await authUser(req,db);
+  if(!auth) return json({error:'belum masuk'},401);
+  const uid=auth.uid;
+  if(url.pathname==='/api/whoami'&&req.method==='GET'){
+   // Untuk MCP ber-API-key: email+salt+iterasi agar bisa menurunkan kunci
+   // lokal dari kata sandi utama tanpa login email. Salt bukan rahasia.
+   const u=await db.prepare('SELECT email,salt,iterations FROM vault_users WHERE id=?').bind(uid).first();
+   return json({...u,via:auth.via});}
+  if(url.pathname==='/api/api-keys'&&req.method==='GET'){
+   if(auth.via!=='session') return json({error:'API key tidak bisa mengelola API key'},403);
+   const {results}=await db.prepare('SELECT id,name,prefix,created,last_used FROM vault_api_keys WHERE user_id=? ORDER BY id').bind(uid).all();
+   return json({keys:results});}
+  if(url.pathname==='/api/api-keys'&&req.method==='POST'){
+   if(auth.via!=='session') return json({error:'API key tidak bisa mengelola API key'},403);
+   const {name}=await req.json().catch(()=>({}));
+   const apiKey='vw_'+rand();
+   const r=await db.prepare('INSERT INTO vault_api_keys(user_id,name,key_hash,prefix) VALUES(?,?,?,?)')
+     .bind(uid,String(name||'MCP').slice(0,80),await sha256(apiKey),apiKey.slice(0,11)).run();
+   // apiKey hanya dikembalikan SEKALI di respons ini; D1 hanya menyimpan hash.
+   return json({id:r.meta.last_row_id,name:String(name||'MCP').slice(0,80),prefix:apiKey.slice(0,11),apiKey});}
+  const km=url.pathname.match(/^\/api\/api-keys\/(\d+)$/);
+  if(km&&req.method==='DELETE'){
+   if(auth.via!=='session') return json({error:'API key tidak bisa mengelola API key'},403);
+   await db.prepare('DELETE FROM vault_api_keys WHERE id=? AND user_id=?').bind(km[1],uid).run();
+   return json({ok:true,revoked:true});}
   if(url.pathname==='/api/items'&&req.method==='GET'){
    const {results}=await db.prepare('SELECT id,iv,ciphertext FROM vault_items WHERE user_id=? ORDER BY id').bind(uid).all();
    return json({items:results});}
