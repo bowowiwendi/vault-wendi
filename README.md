@@ -58,3 +58,33 @@ utama, keduanya hanya lokal di env/file mode 600; kata sandi utama tidak
 pernah dikirim ke server, yang dikirim hanya auth hash, dan item didekripsi
 lokal. Tanpa kata sandi utama item tidak bisa didekripsi. Cara pasang lengkap
 di `mcp/README.md`.
+
+## API key untuk MCP / agen
+
+Pengguna bisa membuat API key dari web vault setelah Masuk: isi nama key
+(mis. `MCP AX`), tekan **Buat API key**. Key berawalan `vw_` hanya tampil
+**sekali** — salin dan simpan saat itu juga. Server hanya menyimpan
+SHA-256 hash-nya di tabel `vault_api_keys` (D1 `vault-db`), jadi key tidak
+bisa ditampilkan lagi; kalau hilang, cabut dan buat baru.
+
+**Batas keamanan, terus terang:** API key hanya untuk **autentikasi** ke API
+(mengambil/menambah/menghapus item terenkripsi). Dekripsi item tetap butuh
+kata sandi utama lokal di MCP/klien — API key saja **tidak bisa** membuka isi
+vault, karena kunci enkripsi diturunkan dari kata sandi utama dan server tidak
+pernah memegangnya. Tidak ada "key turunan enkripsi" terpisah di prototipe ini:
+memberi key kemampuan dekripsi berarti key itu setara kata sandi utama, jadi
+sengaja tidak dibuat. Konsekuensinya MCP tetap butuh `VAULT_MASTER_PASSWORD`
+lokal, tapi tidak perlu login email/auth-hash lagi dan key bisa dicabut
+per agen tanpa mengganti kata sandi utama.
+
+- Buat key: web vault → bagian **API key untuk MCP / agen** → Buat API key.
+- Cabut key: tombol **Cabut key** di daftar key web vault. Agen yang memakai
+  key itu langsung ditolak (401) pada request berikutnya.
+- API key tidak bisa membuat/mencabut API key lain (403) — pengelolaan key
+  hanya dari sesi login web, supaya key yang bocor tidak bisa memperpanjang
+  dirinya sendiri.
+- Buat key terpisah per agen (AX, Hermes, dst.) supaya pencabutan tidak
+  mengganggu agen lain. Perlakukan key seperti kata sandi: file env mode 600,
+  jangan commit ke git, jangan kirim lewat chat biasa.
+
+Cara pasang di MCP: lihat `mcp/README.md` (env `VAULT_API_KEY`).
