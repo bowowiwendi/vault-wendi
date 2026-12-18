@@ -1,0 +1,10 @@
+name = "vault-wendi"
+main = "src/index.js"
+compatibility_date = "2026-11-21"
+
+# Kuota D1 gratis akun penuh (10/10), jadi memakai ulang wmail-db
+# dengan tabel terpisah berawalan vault_.
+[[d1_databases]]
+binding = "DB"
+database_name = "wmail-db"
+database_id = "84ceba21-e713-4ac1-8d60-f02964dd2746"
