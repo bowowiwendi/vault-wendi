@@ -10,9 +10,12 @@ AES-GCM 256-bit; auth hash terpisah pola Bitwarden (PBKDF2 1 iterasi,
 salt = kata sandi utama) untuk login. Item diambil terenkripsi dari API
 Worker lalu didekripsi lokal. Kata sandi item tidak pernah ditulis ke log.
 
-Env:
-  VAULT_EMAIL            email akun vault
-  VAULT_MASTER_PASSWORD  kata sandi utama
+Env (pilih salah satu cara autentikasi):
+  VAULT_API_KEY          API key vault (vw_...), dibuat di web vault.
+                         HANYA autentikasi; dekripsi tetap kata sandi utama.
+  VAULT_EMAIL            email akun vault (wajib tanpa API key, opsional
+                         dengan API key karena diambil dari /api/whoami)
+  VAULT_MASTER_PASSWORD  kata sandi utama (SELALU wajib, hanya lokal)
   VAULT_URL              opsional, default https://vault-wendi.bowowiwendi.workers.dev
   VAULT_ENV_FILE         opsional, file KEY=VALUE mode 600 pengganti env
 
@@ -21,7 +24,8 @@ vault_add, vault_delete.
 
 Pasang ke agen MCP (AX/Hermes/dll) sebagai server stdio:
   command: python3, args: ["/path/ke/vault-wendi/mcp/mcp_server.py"]
-  env: VAULT_EMAIL, VAULT_MASTER_PASSWORD (atau VAULT_ENV_FILE)
+  env: VAULT_API_KEY + VAULT_MASTER_PASSWORD (disarankan), atau
+       VAULT_EMAIL + VAULT_MASTER_PASSWORD (atau VAULT_ENV_FILE)
 
 Butuh paket `cryptography` untuk AES-GCM.
 """
@@ -56,11 +60,13 @@ def config():
                     if line and not line.startswith("#") and "=" in line:
                         k, v = line.split("=", 1)
                         _cfg[k.strip()] = v.strip().strip('"').strip("'")
-        for k in ("VAULT_EMAIL", "VAULT_MASTER_PASSWORD", "VAULT_URL"):
+        for k in ("VAULT_EMAIL", "VAULT_MASTER_PASSWORD", "VAULT_API_KEY", "VAULT_URL"):
             if os.environ.get(k):
                 _cfg[k] = os.environ[k]
         _cfg.setdefault("VAULT_URL", DEFAULT_URL)
-        missing = [k for k in ("VAULT_EMAIL", "VAULT_MASTER_PASSWORD") if not _cfg.get(k)]
+        missing = [k for k in ("VAULT_MASTER_PASSWORD",) if not _cfg.get(k)]
+        if not _cfg.get("VAULT_API_KEY") and not _cfg.get("VAULT_EMAIL"):
+            missing.append("VAULT_API_KEY atau VAULT_EMAIL")
         if missing:
             raise RuntimeError(
                 "env belum lengkap: " + ", ".join(missing) +
@@ -109,13 +115,22 @@ def session():
     global _session
     if _session is None:
         cfg = config()
-        email = cfg["VAULT_EMAIL"].strip().lower()
-        pre = api("/api/prelogin?email=" + urllib.parse.quote(email))
-        key, auth_hash = derive(cfg["VAULT_MASTER_PASSWORD"],
-                                 base64.b64decode(pre["salt"]),
-                                 int(pre["iterations"]))
-        res = api("/api/login", {"email": email, "authHash": auth_hash})
-        _session = {"token": res["token"], "key": key}
+        if cfg.get("VAULT_API_KEY"):
+            # API key = autentikasi saja. Salt diambil via /api/whoami,
+            # kunci dekripsi tetap diturunkan lokal dari kata sandi utama.
+            who = api("/api/whoami", token=cfg["VAULT_API_KEY"])
+            key, _ = derive(cfg["VAULT_MASTER_PASSWORD"],
+                            base64.b64decode(who["salt"]),
+                            int(who["iterations"]))
+            _session = {"token": cfg["VAULT_API_KEY"], "key": key}
+        else:
+            email = cfg["VAULT_EMAIL"].strip().lower()
+            pre = api("/api/prelogin?email=" + urllib.parse.quote(email))
+            key, auth_hash = derive(cfg["VAULT_MASTER_PASSWORD"],
+                                     base64.b64decode(pre["salt"]),
+                                     int(pre["iterations"]))
+            res = api("/api/login", {"email": email, "authHash": auth_hash})
+            _session = {"token": res["token"], "key": key}
     return _session
 
 
