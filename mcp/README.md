@@ -66,3 +66,54 @@ di sini.
 > lewat MCP. Tidak ada reset, karena server tidak pernah memegang kuncinya.
 > Siapa pun yang memegang file env ini bisa membaca seluruh vault, jadi
 > perlakukan seperti kata sandi utama itu sendiri.
+
+## Pakai API key (disarankan)
+
+API key menggantikan login email + auth-hash untuk **autentikasi** ke API.
+Dekripsi tetap butuh kata sandi utama lokal — API key saja tidak bisa membuka
+isi vault. Dengan API key, `VAULT_EMAIL` tidak wajib (email + salt diambil
+dari `/api/whoami`), tapi `VAULT_MASTER_PASSWORD` tetap selalu wajib dan
+hanya ada lokal.
+
+1. Masuk web vault https://vault-wendi.bowowiwendi.workers.dev
+2. Bagian **API key untuk MCP / agen**: isi nama (mis. `MCP AX`), tekan
+   **Buat API key**, salin key `vw_...` yang tampil sekali itu.
+3. Simpan di file env mode 600:
+
+```bash
+cat > ~/.vault-mcp.env <<'EOF2'
+VAULT_API_KEY=vw_key-anda-di-sini
+VAULT_MASTER_PASSWORD=kata-sandi-utama-anda
+EOF2
+chmod 600 ~/.vault-mcp.env
+```
+
+Atau env langsung di konfigurasi MCP agen:
+
+```json
+{
+  "mcpServers": {
+    "vault-wendi": {
+      "command": "python3",
+      "args": ["/path/ke/vault-wendi/mcp/mcp_server.py"],
+      "env": {
+        "VAULT_API_KEY": "vw_key-anda-di-sini",
+        "VAULT_MASTER_PASSWORD": "kata-sandi-utama-anda"
+      }
+    }
+  }
+}
+```
+
+Tanpa API key, cara lama tetap jalan: `VAULT_EMAIL` + `VAULT_MASTER_PASSWORD`.
+Bila keduanya diisi, API key yang dipakai.
+
+**Cabut key:** web vault → daftar API key → **Cabut key**. MCP yang memakai
+key itu langsung ditolak; buat key baru lalu perbarui env-nya. Buat key
+terpisah per agen supaya pencabutan satu agen tidak mengganggu agen lain.
+
+> **Peringatan keamanan:** siapa pun yang memegang API key bisa mengambil,
+> menambah, dan menghapus item **terenkripsi** vault anda, tapi tidak bisa
+> membacanya tanpa kata sandi utama. Siapa pun yang memegang API key **dan**
+> kata sandi utama bisa membaca seluruh vault. Simpan keduanya hanya di file
+> mode 600 / env agen, jangan commit, jangan kirim lewat chat biasa.
