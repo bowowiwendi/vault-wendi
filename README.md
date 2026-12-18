@@ -48,3 +48,13 @@ sebelum DNS diubah. Sementara memakai `workers.dev`.
 - Sesi login berlaku 7 hari; token disimpan di localStorage browser.
 - PBKDF2 dipakai karena tersedia bawaan Web Crypto; Argon2id lebih kuat tapi butuh WASM.
 - Jangan simpan kata sandi sungguhan yang kritis sebelum diaudit dan dibackup.
+
+## MCP untuk agen AI
+
+`mcp/mcp_server.py` adalah MCP server lokal (stdio) supaya agen seperti AX dan
+Hermes bisa memakai vault ini: `vault_list`, `vault_get`, `vault_add`,
+`vault_delete`. Tetap zero-knowledge: MCP butuh email akun vault + kata sandi
+utama, keduanya hanya lokal di env/file mode 600; kata sandi utama tidak
+pernah dikirim ke server, yang dikirim hanya auth hash, dan item didekripsi
+lokal. Tanpa kata sandi utama item tidak bisa didekripsi. Cara pasang lengkap
+di `mcp/README.md`.
