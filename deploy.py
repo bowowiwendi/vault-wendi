@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deploy Vault Wendi ke Cloudflare Workers via API v4.
 Kunci dibaca internal dari ~/workspace/.env — jangan pernah echo nilainya.
-D1: memakai ulang wmail-db (kuota D1 gratis akun penuh 10/10), tabel vault_*."""
+D1: vault-db khusus."""
 import json, os, subprocess, sys
 
 env = {}
@@ -10,7 +10,7 @@ for line in open(os.path.expanduser("~/workspace/.env")):
         k, v = line.strip().split("=", 1); env[k] = v
 KEY, EMAIL = env.get("CLOUDFLARE_API_KEY", ""), env.get("CLOUDFLARE_EMAIL", "")
 ACCT = "4afa8e739075e9c94d831f5ab1206053"
-D1_ID = "84ceba21-e713-4ac1-8d60-f02964dd2746"  # wmail-db
+D1_ID = "ee9c9f35-a81a-477b-bee0-66f1461f34c6"  # vault-db
 SCRIPT = "vault-wendi"
 BASE = f"https://api.cloudflare.com/client/v4/accounts/{ACCT}"
 
