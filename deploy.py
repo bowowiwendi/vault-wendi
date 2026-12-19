@@ -21,10 +21,25 @@ def curl(args):
 
 meta = json.dumps({"main_module": "index.js", "compatibility_date": "2026-11-21",
                    "bindings": [{"type": "d1", "name": "DB", "id": D1_ID}]})
-src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src/index.js")
+root = os.path.dirname(os.path.abspath(__file__))
+src = os.path.join(root, "src/index.js")
+# Suntik installer + MCP agent ke bundle Worker (route /install.py dan
+# /mcp_server.py) agar 1 perintah installer selalu seversi dengan vault.
+import base64, tempfile
+code = open(src).read()
+for placeholder, rel in (("__INSTALL_PY_B64__", "mcp/install.py"),
+                         ("__MCP_SERVER_PY_B64__", "mcp/mcp_server.py")):
+    data = open(os.path.join(root, rel), "rb").read()
+    assert placeholder in code, placeholder
+    code = code.replace(placeholder, base64.b64encode(data).decode())
+tmpdir = tempfile.mkdtemp()
+tmp_path = os.path.join(tmpdir, "index.js")
+with open(tmp_path, "w") as tmp:
+    tmp.write(code)
 resp = curl(["-X", "PUT", f"{BASE}/workers/scripts/{SCRIPT}",
              "-F", f"metadata={meta};type=application/json",
-             "-F", f"index.js=@{src};type=application/javascript+module"])
+             "-F", f"index.js=@{tmp_path};type=application/javascript+module"])
+os.unlink(tmp_path); os.rmdir(tmpdir)
 print("deploy success:", resp.get("success"), resp.get("errors") or "")
 if not resp.get("success"): sys.exit(1)
 resp = curl(["-X", "POST", f"{BASE}/workers/scripts/{SCRIPT}/subdomain",
