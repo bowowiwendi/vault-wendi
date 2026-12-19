@@ -117,3 +117,20 @@ terpisah per agen supaya pencabutan satu agen tidak mengganggu agen lain.
 > membacanya tanpa kata sandi utama. Siapa pun yang memegang API key **dan**
 > kata sandi utama bisa membaca seluruh vault. Simpan keduanya hanya di file
 > mode 600 / env agen, jangan commit, jangan kirim lewat chat biasa.
+
+## Skema item fleksibel
+
+Payload terenkripsi: `{type, name, fields:[{label, value, secret}]}`.
+`type` hanya petunjuk template: `login`, `api_key`, `env`, `mcp`, `note`,
+`custom`. Field bebas — tambah/hapus sesukanya; `secret=true` disembunyikan
+di UI web dan diberi tombol salin. Item lama `{username, password, notes}`
+dipetakan ke field saat dibaca (`normalize`), tanpa migrasi.
+
+- `vault_list` mengembalikan id, nama, dan tipe saja.
+- `vault_get` mengembalikan nama, tipe, dan daftar field apa adanya.
+- `vault_add` menerima `fields=[{label, value, secret}]`, atau argumen
+  terstruktur lama (`username`, `password`, `provider`, `base_url`,
+  `model`, `api_key`, `env_name`, `value`, `url`, `transport`,
+  `auth_header`, `command`, `notes`) yang dipetakan ke field.
+- Salinan Hermes (`/home/agentuser/vault-wendi-mcp/`) tetap **baca saja**:
+  hanya `vault_list` + `vault_get`, filter ditempel sebelum `handle()`.
