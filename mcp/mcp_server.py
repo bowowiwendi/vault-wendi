@@ -19,8 +19,15 @@ Env (pilih salah satu cara autentikasi):
   VAULT_URL              opsional, default https://vault-wendi.bowowiwendi.workers.dev
   VAULT_ENV_FILE         opsional, file KEY=VALUE mode 600 pengganti env
 
-Tools: vault_list (id + nama item saja), vault_get (satu item lengkap),
-vault_add, vault_delete.
+Tools: vault_list (id + nama + tipe item saja), vault_get (satu item
+lengkap dengan daftar field), vault_add, vault_delete.
+
+Skema item FLEKSIBEL: payload terenkripsi {type, name, fields:[{label,
+value, secret}]}. type hanya petunjuk template (login, api_key, env, mcp,
+note, custom); field bebas ditambah/dihapus sesukanya, secret=true berarti
+disembunyikan di UI dan ada tombol salin. Item lama {username, password,
+notes} tanpa type/fields dipetakan ke field saat dibaca (normalize),
+tidak perlu migrasi.
 
 Pasang ke agen MCP (AX/Hermes/dll) sebagai server stdio:
   command: python3, args: ["/path/ke/vault-wendi/mcp/mcp_server.py"]
@@ -154,15 +161,42 @@ def fetch_items():
     return s, api("/api/items", token=s["token"])["items"]
 
 
+TYPES = ("login", "api_key", "env", "mcp", "note", "custom")
+
+# Petakan kunci lama/terstruktur ke field (label, kunci, rahasia).
+_LEGACY = [("Username", "username", False), ("Kata sandi", "password", True),
+           ("Provider", "provider", False), ("Base URL", "base_url", False),
+           ("Model", "model", False), ("API Key", "api_key", True),
+           ("Nama Variabel", "env_name", False), ("Nilai", "value", True),
+           ("URL", "url", False), ("Transport", "transport", False),
+           ("Header Auth", "auth_header", False),
+           ("Perintah Stdio", "command", False), ("Catatan", "notes", False)]
+
+
+def normalize(obj):
+    """Item apa pun -> {name, type, fields:[{label,value,secret}]}."""
+    if isinstance(obj.get("fields"), list):
+        fields = [{"label": str(f.get("label", "")),
+                   "value": str(f.get("value", "")),
+                   "secret": bool(f.get("secret"))}
+                  for f in obj["fields"] if isinstance(f, dict)]
+    else:
+        fields = [{"label": label, "value": str(obj[key]), "secret": secret}
+                  for label, key, secret in _LEGACY if obj.get(key)]
+    typ = obj.get("type") if obj.get("type") in TYPES else "login"
+    return {"name": obj.get("name", ""), "type": typ, "fields": fields}
+
+
 def tool_list():
     s, items = fetch_items()
     out = []
     for it in items:
         try:
-            name = decrypt_item(it, s["key"]).get("name", "")
+            o = normalize(decrypt_item(it, s["key"]))
+            out.append({"id": it["id"], "name": o["name"], "type": o["type"]})
         except Exception:
-            name = "(tidak bisa didekripsi)"
-        out.append({"id": it["id"], "name": name})
+            out.append({"id": it["id"], "name": "(tidak bisa didekripsi)",
+                        "type": "login"})
     return {"count": len(out), "items": out}
 
 
@@ -171,18 +205,36 @@ def tool_get(item_id=None, name=None):
     for it in items:
         if item_id is not None and it["id"] != item_id:
             continue
-        obj = decrypt_item(it, s["key"])
-        if name is not None and (obj.get("name") or "").lower() != name.lower():
+        obj = normalize(decrypt_item(it, s["key"]))
+        if name is not None and obj["name"].lower() != name.lower():
             continue
         return {"id": it["id"], **obj}
     raise RuntimeError("item tidak ditemukan")
 
 
-def tool_add(name, username="", password="", notes=""):
+def tool_add(name, type="custom", fields=None, username="", password="",
+             notes="", provider="", base_url="", model="", api_key="",
+             env_name="", value="", url="", transport="", auth_header="",
+             command=""):
+    """Tambah item fleksibel. Utamakan fields=[{label,value,secret}];
+    argumen terstruktur lama tetap diterima dan dipetakan ke field."""
     s = session()
-    obj = {"name": name, "username": username, "password": password, "notes": notes}
+    if fields:
+        fl = [{"label": str(f.get("label", "")), "value": str(f.get("value", "")),
+               "secret": bool(f.get("secret"))}
+              for f in fields if isinstance(f, dict) and f.get("label")]
+    else:
+        raw = {"username": username, "password": password, "notes": notes,
+               "provider": provider, "base_url": base_url, "model": model,
+               "api_key": api_key, "env_name": env_name, "value": value,
+               "url": url, "transport": transport,
+               "auth_header": auth_header, "command": command}
+        fl = [{"label": label, "value": str(raw[key]), "secret": secret}
+              for label, key, secret in _LEGACY if raw.get(key)]
+    obj = {"type": type if type in TYPES else "custom",
+           "name": name, "fields": fl}
     res = api("/api/items", encrypt_item(obj, s["key"]), token=s["token"])
-    return {"id": res["id"], "name": name, "added": True}
+    return {"id": res["id"], "name": name, "type": obj["type"], "added": True}
 
 
 def tool_delete(item_id):
@@ -193,24 +245,41 @@ def tool_delete(item_id):
 
 TOOLS = {
     "vault_list": {
-        "description": "Daftar item Vault Wendi: id dan nama saja, tanpa username/kata sandi. Dekripsi lokal, kata sandi utama tidak pernah dikirim ke server.",
+        "description": "Daftar item Vault Wendi: id, nama, dan tipe saja, tanpa nilai field. Dekripsi lokal, kata sandi utama tidak pernah dikirim ke server.",
         "inputSchema": {"type": "object", "properties": {}},
         "fn": lambda a: tool_list(),
     },
     "vault_get": {
-        "description": "Ambil satu item Vault Wendi lengkap (nama, username, kata sandi, catatan) berdasarkan id atau nama persis. Didekripsi lokal.",
+        "description": "Ambil satu item Vault Wendi lengkap (nama, tipe, daftar field label/value/secret) berdasarkan id atau nama persis. Item lama dipetakan ke field. Didekripsi lokal.",
         "inputSchema": {"type": "object", "properties": {
             "id": {"type": "integer"}, "name": {"type": "string"}}},
         "fn": lambda a: tool_get(a.get("id"), a.get("name")),
     },
     "vault_add": {
-        "description": "Tambah item ke Vault Wendi. Item dienkripsi AES-GCM lokal sebelum dikirim; server hanya menerima ciphertext.",
+        "description": "Tambah item fleksibel ke Vault Wendi: name + type (login/api_key/env/mcp/note/custom, hanya petunjuk template) + fields bebas [{label, value, secret}]. Argumen terstruktur (username/password/provider/base_url/model/api_key/env_name/value/url/transport/auth_header/command/notes) juga diterima dan dipetakan ke field. Item dienkripsi AES-GCM lokal sebelum dikirim; server hanya menerima ciphertext.",
         "inputSchema": {"type": "object", "properties": {
-            "name": {"type": "string"}, "username": {"type": "string"},
-            "password": {"type": "string"}, "notes": {"type": "string"}},
+            "name": {"type": "string"},
+            "type": {"type": "string", "enum": list(TYPES)},
+            "fields": {"type": "array", "items": {"type": "object",
+                "properties": {"label": {"type": "string"},
+                               "value": {"type": "string"},
+                               "secret": {"type": "boolean"}},
+                "required": ["label"]}},
+            "username": {"type": "string"}, "password": {"type": "string"},
+            "notes": {"type": "string"}, "provider": {"type": "string"},
+            "base_url": {"type": "string"}, "model": {"type": "string"},
+            "api_key": {"type": "string"}, "env_name": {"type": "string"},
+            "value": {"type": "string"}, "url": {"type": "string"},
+            "transport": {"type": "string"},
+            "auth_header": {"type": "string"}, "command": {"type": "string"}},
             "required": ["name"]},
-        "fn": lambda a: tool_add(a["name"], a.get("username", ""),
-                                 a.get("password", ""), a.get("notes", "")),
+        "fn": lambda a: tool_add(
+            a["name"], a.get("type", "custom"), a.get("fields"),
+            a.get("username", ""), a.get("password", ""), a.get("notes", ""),
+            a.get("provider", ""), a.get("base_url", ""), a.get("model", ""),
+            a.get("api_key", ""), a.get("env_name", ""), a.get("value", ""),
+            a.get("url", ""), a.get("transport", ""),
+            a.get("auth_header", ""), a.get("command", "")),
     },
     "vault_delete": {
         "description": "Hapus satu item Vault Wendi berdasarkan id dari vault_list.",
