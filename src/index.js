@@ -43,6 +43,16 @@ Kalau kata sandi utama hilang, vault hilang selamanya.</p>
 <option value="api_key">API key model</option><option value="env">Env</option>
 <option value="mcp">MCP</option><option value="note">Catatan</option><option value="custom">Custom</option></select></div>
 <div id="items"></div>
+<h2>Agent terhubung</h2>
+<p><small>Tambah agent (Hermes/AX/dll) tanpa mengetik kata sandi utama di VM:
+buat kode pairing, lalu jalankan 1 perintah installer di VM agent.
+Kode berlaku <b>10 menit, sekali pakai</b>, dan setara akses penuh —
+jangan bagikan. Kunci vault terenkripsi oleh kode itu; server hanya
+menyimpan ciphertext. Cabut akses per agent di daftar bawah ini.</small></p>
+<input id="a-name" placeholder="Nama agent (mis. Hermes vm-17-2)">
+<button onclick="createPairing()">Tambah Agent</button>
+<p id="a-new" style="word-break:break-all"></p>
+<div id="agents"></div>
 <h2>API key untuk MCP / agen</h2>
 <p><small>API key hanya untuk <b>autentikasi</b> ke API. Dekripsi item tetap butuh
 kata sandi utama lokal di MCP — API key saja tidak bisa membuka isi vault.
@@ -52,7 +62,7 @@ Key hanya tampil sekali; server hanya menyimpan hash-nya.</small></p>
 <p id="k-new" style="word-break:break-all"></p>
 <div id="keys"></div></div>
 <script>
-const ITER=600000; let token=localStorage.getItem('vt')||'', key=null, editId=null;
+const ITER=600000; let token=localStorage.getItem('vt')||'', key=null, editId=null, keyBitsB64=null, userEmail='';
 const enc=new TextEncoder(), dec=new TextDecoder();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -62,7 +72,7 @@ async function derive(pw,salt,iter){
  const authBase=await crypto.subtle.importKey('raw',bits,'PBKDF2',false,['deriveBits']);
  const auth=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(pw),iterations:1,hash:'SHA-256'},authBase,256);
  const aes=await crypto.subtle.importKey('raw',bits,'AES-GCM',false,['encrypt','decrypt']);
- return {authHash:b64(auth),aes};}
+ return {authHash:b64(auth),aes,bitsB64:b64(bits)};}
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})}});
  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||r.status); return d;}
 const $=id=>document.getElementById(id);
@@ -76,8 +86,8 @@ async function login(){try{const email=$('email').value.trim().toLowerCase(),pw=
  const pre=await api('/api/prelogin?email='+encodeURIComponent(email));
  const d=await derive(pw,unb64(pre.salt),pre.iterations);
  const r=await api('/api/login',{method:'POST',body:JSON.stringify({email,authHash:d.authHash})});
- token=r.token; localStorage.setItem('vt',token); key=d.aes;
- $('auth').style.display='none'; $('app').style.display='block'; loadItems(); loadKeys();
+ token=r.token; localStorage.setItem('vt',token); key=d.aes; keyBitsB64=d.bitsB64; userEmail=email;
+ $('auth').style.display='none'; $('app').style.display='block'; loadItems(); loadKeys(); loadAgents();
 }catch(e){$('msg').textContent='Gagal masuk: '+e.message;}}
 function logout(){token='';key=null;localStorage.removeItem('vt');location.reload();}
 function showForm(){$('form').style.display='block';}
@@ -164,8 +174,37 @@ async function createKey(){try{const r=await api('/api/api-keys',{method:'POST',
  $('k-new').innerHTML='<b>Simpan sekarang, hanya tampil sekali:</b><br>';const s=document.createElement('span');s.textContent=r.apiKey;$('k-new').appendChild(s);
  const b=document.createElement('button');b.textContent='Salin API key';b.onclick=()=>navigator.clipboard.writeText(r.apiKey);$('k-new').appendChild(b);
  loadKeys();}catch(e){$('k-new').textContent='Gagal: '+e.message;}}
+const b64url=b=>b64(b).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+async function sha256hex(bytes){const h=await crypto.subtle.digest('SHA-256',bytes);
+ return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function createPairing(){try{
+ if(!keyBitsB64) throw new Error('masuk ulang dulu agar kunci vault tersedia');
+ const secret=crypto.getRandomValues(new Uint8Array(32));
+ const pairKeyRaw=await crypto.subtle.digest('SHA-256',
+  new Uint8Array([...enc.encode('vault-pair-v1:'),...secret]));
+ const pairKey=await crypto.subtle.importKey('raw',pairKeyRaw,'AES-GCM',false,['encrypt']);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},pairKey,
+  enc.encode(JSON.stringify({keyBits:keyBitsB64,email:userEmail})));
+ const r=await api('/api/pair',{method:'POST',body:JSON.stringify({
+  name:$('a-name').value||'Agent',verifier:await sha256hex(secret),
+  iv:b64(iv),ciphertext:b64(ct)})});
+ const code=r.id+'.'+b64url(secret);
+ const cmd='curl -fsSL '+location.origin+'/install.py | python3 - '+code;
+ $('a-new').innerHTML='<b>Jalankan di VM agent dalam 10 menit (sekali pakai):</b><br>';
+ const s=document.createElement('span');s.textContent=cmd;$('a-new').appendChild(s);
+ const b=document.createElement('button');b.textContent='Salin perintah installer';
+ b.onclick=()=>navigator.clipboard.writeText(cmd);$('a-new').appendChild(b);
+ loadAgents();}catch(e){$('a-new').textContent='Gagal: '+e.message;}}
+async function loadAgents(){try{const {agents}=await api('/api/agents');const box=$('agents');box.innerHTML='';
+ for(const k of agents){const div=document.createElement('div');div.className='card';
+  div.innerHTML='<b></b><span class="badge">agent</span><br><small></small><div class="row"><button>Cabut akses agent</button></div>';
+  div.querySelector('b').textContent=k.name;div.querySelector('small').textContent=k.prefix+'… · terhubung '+k.created+(k.last_used?' · terakhir dipakai '+k.last_used:'');
+  div.querySelector('button').onclick=async()=>{if(confirm('Cabut akses agent ini? Agent langsung ditolak server.')){await api('/api/api-keys/'+k.id,{method:'DELETE'});loadAgents();}};
+  box.appendChild(div);}
+ if(!agents.length) box.innerHTML='<small>Belum ada agent terhubung lewat pairing.</small>';}catch(e){}}
 async function loadKeys(){try{const {keys}=await api('/api/api-keys');const box=$('keys');box.innerHTML='';
- for(const k of keys){const div=document.createElement('div');div.className='card';
+ for(const k of keys.filter(k=>k.kind!=='agent')){const div=document.createElement('div');div.className='card';
   div.innerHTML='<b></b><br><small></small><div class="row"><button>Cabut key</button></div>';
   div.querySelector('b').textContent=k.name;div.querySelector('small').textContent=k.prefix+'… · dibuat '+k.created+(k.last_used?' · terakhir dipakai '+k.last_used:'');
   div.querySelector('button').onclick=async()=>{if(confirm('Cabut API key ini? Agen yang memakainya langsung ditolak.')){await api('/api/api-keys/'+k.id,{method:'DELETE'});loadKeys();}};
@@ -183,7 +222,12 @@ async function ensureSchema(db){
   db.prepare(`CREATE TABLE IF NOT EXISTS vault_sessions(token_hash TEXT PRIMARY KEY,user_id INTEGER NOT NULL,expires INTEGER NOT NULL)`),
   db.prepare(`CREATE TABLE IF NOT EXISTS vault_items(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,iv TEXT NOT NULL,ciphertext TEXT NOT NULL,updated TEXT DEFAULT CURRENT_TIMESTAMP)`),
   db.prepare(`CREATE TABLE IF NOT EXISTS vault_api_keys(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,name TEXT NOT NULL,key_hash TEXT UNIQUE NOT NULL,prefix TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP,last_used TEXT)`),
- ]);}
+  db.prepare(`CREATE TABLE IF NOT EXISTS vault_pairings(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL,name TEXT NOT NULL,verifier TEXT NOT NULL,iv TEXT NOT NULL,ciphertext TEXT NOT NULL,expires INTEGER NOT NULL,attempts INTEGER DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP)`),
+ ]);
+ // Migrasi: kolom kind membedakan API key manual vs agent hasil pairing.
+ const cols=await db.prepare(`PRAGMA table_info(vault_api_keys)`).all();
+ if(!cols.results.some(c=>c.name==='kind'))
+  await db.prepare(`ALTER TABLE vault_api_keys ADD COLUMN kind TEXT DEFAULT 'manual'`).run();}
 // Autentikasi: token sesi web ATAU API key (prefix vw_).
 // API key HANYA autentikasi; dekripsi tetap kata sandi utama lokal klien.
 // Mengembalikan {uid, via:'session'|'apikey'} atau null.
@@ -212,6 +256,9 @@ const ICON180_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAlq0lEQVR
 const MANIFEST = JSON.stringify({name:"Vault Wendi",short_name:"Vault",start_url:"/",display:"standalone",background_color:"#0f172a",theme_color:"#0f172a",icons:[{src:"/favicon.svg",sizes:"any",type:"image/svg+xml"},{src:"/apple-touch-icon.png",sizes:"180x180",type:"image/png"}]});
 function pngResponse(b64){const bin=atob(b64),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);return new Response(buf,{headers:{'content-type':'image/png','cache-control':'public, max-age=86400'}});}
 
+const INSTALL_PY_B64 = "__INSTALL_PY_B64__";
+const MCP_SERVER_PY_B64 = "__MCP_SERVER_PY_B64__";
+
 export default { async fetch(req,env){
  const url=new URL(req.url), db=env.DB;
  if(url.pathname==='/') return new Response(HTML,{headers:{'content-type':'text/html;charset=utf-8'}});
@@ -219,6 +266,10 @@ export default { async fetch(req,env){
  if(url.pathname==='/favicon.ico'||url.pathname==='/icon-32.png') return pngResponse(ICON32_PNG_B64);
  if(url.pathname==='/apple-touch-icon.png') return pngResponse(ICON180_PNG_B64);
  if(url.pathname==='/manifest.webmanifest') return new Response(MANIFEST,{headers:{'content-type':'application/manifest+json','cache-control':'public, max-age=86400'}});
+ // Installer + MCP agent: sumber disuntik deploy.py dari mcp/install.py
+ // dan mcp/mcp_server.py (placeholder base64 di bawah).
+ if(url.pathname==='/install.py') return new Response(atob(INSTALL_PY_B64),{headers:{'content-type':'text/x-python;charset=utf-8','cache-control':'no-store'}});
+ if(url.pathname==='/mcp_server.py') return new Response(atob(MCP_SERVER_PY_B64),{headers:{'content-type':'text/x-python;charset=utf-8','cache-control':'no-store'}});
  await ensureSchema(db);
  try{
   if(url.pathname==='/api/register'&&req.method==='POST'){
@@ -240,6 +291,28 @@ export default { async fetch(req,env){
    await db.prepare('INSERT INTO vault_sessions(token_hash,user_id,expires) VALUES(?,?,?)')
      .bind(await sha256(token),u.id,Date.now()+7*864e5).run();
    return json({token});}
+  if(url.pathname==='/api/pair/claim'&&req.method==='POST'){
+   // Klaim pairing tanpa login: bukti = SHA-256(rahasia kode). Rahasia
+   // sendiri tidak pernah dikirim; blob kunci vault tetap terenkripsi
+   // oleh rahasia itu, server tidak bisa membukanya. Sekali pakai:
+   // baris pairing dihapus sebelum API key agent diterbitkan.
+   const {id,proof}=await req.json().catch(()=>({}));
+   const row=await db.prepare('SELECT * FROM vault_pairings WHERE id=?').bind(String(id||'')).first();
+   if(!row) return json({error:'kode pairing tidak ditemukan / sudah dipakai'},404);
+   if(row.expires<Date.now()){
+    await db.prepare('DELETE FROM vault_pairings WHERE id=?').bind(row.id).run();
+    return json({error:'kode pairing kedaluwarsa, buat baru di web vault'},410);}
+   if(row.verifier!==String(proof||'')){
+    const att=(row.attempts||0)+1;
+    if(att>=5) await db.prepare('DELETE FROM vault_pairings WHERE id=?').bind(row.id).run();
+    else await db.prepare('UPDATE vault_pairings SET attempts=? WHERE id=?').bind(att,row.id).run();
+    return json({error:'kode pairing salah'},403);}
+   await db.prepare('DELETE FROM vault_pairings WHERE id=?').bind(row.id).run();
+   const apiKey='vw_'+rand();
+   await db.prepare("INSERT INTO vault_api_keys(user_id,name,key_hash,prefix,kind) VALUES(?,?,?,?, 'agent')")
+     .bind(row.user_id,row.name,await sha256(apiKey),apiKey.slice(0,11)).run();
+   const u=await db.prepare('SELECT email FROM vault_users WHERE id=?').bind(row.user_id).first();
+   return json({apiKey,name:row.name,email:u?u.email:'',iv:row.iv,ciphertext:row.ciphertext});}
   const auth=await authUser(req,db);
   if(!auth) return json({error:'belum masuk'},401);
   const uid=auth.uid;
@@ -248,9 +321,24 @@ export default { async fetch(req,env){
    // lokal dari kata sandi utama tanpa login email. Salt bukan rahasia.
    const u=await db.prepare('SELECT email,salt,iterations FROM vault_users WHERE id=?').bind(uid).first();
    return json({...u,via:auth.via});}
+  if(url.pathname==='/api/pair'&&req.method==='POST'){
+   // Hanya sesi login web: browser mengenkripsi kunci vault dengan
+   // rahasia kode pairing; server menerima ciphertext + hash verifier.
+   if(auth.via!=='session') return json({error:'pairing hanya dari sesi login web'},403);
+   const {name,verifier,iv,ciphertext}=await req.json().catch(()=>({}));
+   if(!verifier||!iv||!ciphertext) return json({error:'data pairing kurang'},400);
+   await db.prepare('DELETE FROM vault_pairings WHERE expires<?').bind(Date.now()).run();
+   const id=rand().slice(0,16), expires=Date.now()+10*60*1000;
+   await db.prepare('INSERT INTO vault_pairings(id,user_id,name,verifier,iv,ciphertext,expires) VALUES(?,?,?,?,?,?,?)')
+     .bind(id,uid,String(name||'Agent').slice(0,80),String(verifier),iv,ciphertext,expires).run();
+   return json({id,expires});}
+  if(url.pathname==='/api/agents'&&req.method==='GET'){
+   if(auth.via!=='session') return json({error:'daftar agent hanya dari sesi login web'},403);
+   const {results}=await db.prepare("SELECT id,name,prefix,created,last_used FROM vault_api_keys WHERE user_id=? AND kind='agent' ORDER BY id").bind(uid).all();
+   return json({agents:results});}
   if(url.pathname==='/api/api-keys'&&req.method==='GET'){
    if(auth.via!=='session') return json({error:'API key tidak bisa mengelola API key'},403);
-   const {results}=await db.prepare('SELECT id,name,prefix,created,last_used FROM vault_api_keys WHERE user_id=? ORDER BY id').bind(uid).all();
+   const {results}=await db.prepare('SELECT id,name,prefix,created,last_used,kind FROM vault_api_keys WHERE user_id=? ORDER BY id').bind(uid).all();
    return json({keys:results});}
   if(url.pathname==='/api/api-keys'&&req.method==='POST'){
    if(auth.via!=='session') return json({error:'API key tidak bisa mengelola API key'},403);
