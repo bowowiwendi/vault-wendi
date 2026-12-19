@@ -7,7 +7,13 @@ Live: https://vault-wendi.bowowiwendi.workers.dev
 
 - Enkripsi hanya di browser. Kata sandi utama **tidak pernah dikirim ke server**.
 - Kunci enkripsi diturunkan di browser dengan PBKDF2-SHA256 (600.000 iterasi, salt acak per akun) lewat Web Crypto API.
-- Item (nama, username, kata sandi, catatan) dienkripsi AES-GCM 256-bit di browser sebelum dikirim.
+- Item dienkripsi AES-GCM 256-bit di browser sebelum dikirim. Skema item
+  **fleksibel**: payload `{type, name, fields:[{label, value, secret}]}` —
+  field bebas ditambah/dihapus sendiri, `secret=true` disembunyikan di UI
+  dan diberi tombol salin. `type` hanya petunjuk template (login, api_key,
+  env, mcp, note, custom); template di web vault hanya pintasan awal dan
+  semua field-nya tetap bisa diubah. Item lama `{username, password, notes}`
+  tetap terbaca: dipetakan ke field saat dibaca, tanpa migrasi.
 - Login memakai auth hash terpisah (pola Bitwarden): diturunkan dari kunci utama + kata sandi utama, server hanya menyimpan SHA-256-nya.
 - D1 hanya menyimpan: email, salt, iterasi, hash auth, token sesi (ter-hash), IV, dan ciphertext. Server tidak bisa membaca isi vault.
 
@@ -18,7 +24,10 @@ Live: https://vault-wendi.bowowiwendi.workers.dev
 
 1. Buka URL di atas, isi email + kata sandi utama (minimal 10 karakter), tekan **Daftar**.
 2. Tekan **Masuk** dengan email + kata sandi utama yang sama.
-3. Tambah item, salin kata sandi, ubah, atau hapus. Semua enkripsi/dekripsi terjadi di browser.
+3. Tambah item: pilih template (Login, API key model, Variabel Env, MCP,
+   Catatan, atau Kosong/custom), isi nama, lalu atur field sesukanya
+   (tambah/hapus field, tandai rahasia). Cari/filter per tipe di daftar item.
+   Semua enkripsi/dekripsi terjadi di browser.
 
 ## Cara deploy
 
@@ -88,3 +97,13 @@ per agen tanpa mengganti kata sandi utama.
   jangan commit ke git, jangan kirim lewat chat biasa.
 
 Cara pasang di MCP: lihat `mcp/README.md` (env `VAULT_API_KEY`).
+
+## Item referensi MCP Composio
+
+`mcp/composio-item.json` adalah isian siap pakai untuk item referensi MCP
+Composio (hosted, https://connect.composio.dev/mcp, remote streamable HTTP,
+header `x-consumer-api-key`). Key aslinya ada di Secure Vault konektor Muse
+sebagai surrogate dan tidak bisa diekspor, jadi field Key sengaja kosong —
+item ini mencatat cara sambung ulang saja. Menambahkannya ke akun pemilik
+butuh kata sandi utama di web vault (template MCP, salin field dari JSON itu)
+atau MCP akses penuh yang env-nya lengkap.
