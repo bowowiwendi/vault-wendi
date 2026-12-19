@@ -11,11 +11,18 @@ salt = kata sandi utama) untuk login. Item diambil terenkripsi dari API
 Worker lalu didekripsi lokal. Kata sandi item tidak pernah ditulis ke log.
 
 Env (pilih salah satu cara autentikasi):
-  VAULT_API_KEY          API key vault (vw_...), dibuat di web vault.
-                         HANYA autentikasi; dekripsi tetap kata sandi utama.
+  VAULT_API_KEY          API key vault (vw_...), dibuat di web vault atau
+                         otomatis oleh installer pairing agent.
+                         HANYA autentikasi; dekripsi butuh material lokal.
   VAULT_EMAIL            email akun vault (wajib tanpa API key, opsional
                          dengan API key karena diambil dari /api/whoami)
-  VAULT_MASTER_PASSWORD  kata sandi utama (SELALU wajib, hanya lokal)
+  VAULT_MASTER_PASSWORD  kata sandi utama (hanya lokal), ATAU
+  VAULT_KEY_BITS         kunci vault 32 byte base64 hasil pairing agent
+                         (installer 1 perintah). Setara kata sandi utama
+                         untuk dekripsi item — jaga seperti kata sandi,
+                         file env mode 600. Tidak bisa login web/membuat
+                         API key; akses server dicabut per agent dari
+                         web vault.
   VAULT_URL              opsional, default https://vault-wendi.bowowiwendi.workers.dev
   VAULT_ENV_FILE         opsional, file KEY=VALUE mode 600 pengganti env
 
@@ -67,13 +74,18 @@ def config():
                     if line and not line.startswith("#") and "=" in line:
                         k, v = line.split("=", 1)
                         _cfg[k.strip()] = v.strip().strip('"').strip("'")
-        for k in ("VAULT_EMAIL", "VAULT_MASTER_PASSWORD", "VAULT_API_KEY", "VAULT_URL"):
+        for k in ("VAULT_EMAIL", "VAULT_MASTER_PASSWORD", "VAULT_API_KEY",
+                  "VAULT_KEY_BITS", "VAULT_URL"):
             if os.environ.get(k):
                 _cfg[k] = os.environ[k]
         _cfg.setdefault("VAULT_URL", DEFAULT_URL)
-        missing = [k for k in ("VAULT_MASTER_PASSWORD",) if not _cfg.get(k)]
+        missing = []
+        if not _cfg.get("VAULT_MASTER_PASSWORD") and not _cfg.get("VAULT_KEY_BITS"):
+            missing.append("VAULT_MASTER_PASSWORD atau VAULT_KEY_BITS (pairing)")
         if not _cfg.get("VAULT_API_KEY") and not _cfg.get("VAULT_EMAIL"):
             missing.append("VAULT_API_KEY atau VAULT_EMAIL")
+        if _cfg.get("VAULT_KEY_BITS") and not _cfg.get("VAULT_API_KEY"):
+            missing.append("VAULT_API_KEY (wajib bersama VAULT_KEY_BITS)")
         if missing:
             raise RuntimeError(
                 "env belum lengkap: " + ", ".join(missing) +
@@ -122,7 +134,14 @@ def session():
     global _session
     if _session is None:
         cfg = config()
-        if cfg.get("VAULT_API_KEY"):
+        if cfg.get("VAULT_KEY_BITS"):
+            # Hasil pairing agent: kunci vault sudah ada lokal (terenkripsi
+            # saat transit oleh kode pairing, server tak pernah melihatnya).
+            key = base64.b64decode(cfg["VAULT_KEY_BITS"])
+            if len(key) != 32:
+                raise RuntimeError("VAULT_KEY_BITS harus 32 byte base64")
+            _session = {"token": cfg["VAULT_API_KEY"], "key": key}
+        elif cfg.get("VAULT_API_KEY"):
             # API key = autentikasi saja. Salt diambil via /api/whoami,
             # kunci dekripsi tetap diturunkan lokal dari kata sandi utama.
             who = api("/api/whoami", token=cfg["VAULT_API_KEY"])
