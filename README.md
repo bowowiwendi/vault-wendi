@@ -107,3 +107,21 @@ sebagai surrogate dan tidak bisa diekspor, jadi field Key sengaja kosong —
 item ini mencatat cara sambung ulang saja. Menambahkannya ke akun pemilik
 butuh kata sandi utama di web vault (template MCP, salin field dari JSON itu)
 atau MCP akses penuh yang env-nya lengkap.
+
+## Tambah agent 1 perintah (pairing)
+
+Web vault → **Agent terhubung** → **Tambah Agent** → jalankan perintah
+installer yang tampil di VM agent (kode pairing 10 menit, sekali pakai):
+
+```bash
+curl -fsSL https://vault-wendi.bowowiwendi.workers.dev/install.py | python3 - KODE-PAIRING
+```
+
+Kata sandi utama tidak diketik/disalin ke VM: browser mengenkripsi kunci
+vault dengan rahasia kode pairing, server hanya menyimpan ciphertext +
+hash verifier, installer mendekripsi lokal dan menulis env mode 600
+(API key khusus agent + `VAULT_KEY_BITS`). Daftar agent terhubung dan
+cabut akses per agent ada di web vault. Model keamanan lengkap +
+batas pencabutan: `mcp/README.md` bagian pairing. Deploy memakai
+`deploy.py` (menyuntik `mcp/install.py` + `mcp/mcp_server.py` ke bundle
+Worker untuk route `/install.py` dan `/mcp_server.py`).
