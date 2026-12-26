@@ -25,7 +25,8 @@ a{color:var(--accent)}small{color:var(--muted)}
 .nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:var(--muted);padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer}
 .nav button:hover{background:var(--panel2);color:var(--text)}
 .nav button.active{background:rgba(34,197,94,.14);color:var(--accent)}
-.nav .ico{width:18px;height:18px;flex:0 0 18px}
+.nav .ico{width:18px;height:18px;flex:0 0 18px;display:inline-flex}.nav .ico svg{width:18px;height:18px}
+.type-ico svg{width:21px;height:21px;color:var(--accent)}.empty .big svg{width:44px;height:44px;color:var(--muted)}.theme-btn{display:inline-flex;align-items:center;justify-content:center}.theme-btn svg{width:19px;height:19px}.search-ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--muted);pointer-events:none;display:inline-flex}.search-ico svg{width:17px;height:17px}.toolbar .search input{padding-left:38px}.mini svg{width:12px;height:12px;vertical-align:-1px}
 .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .user-chip{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;word-break:break-all}
 .avatar{width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#0ea5e9);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
@@ -130,14 +131,14 @@ button.mini:hover{color:var(--accent);border-color:var(--accent)}
  <aside class="sidebar">
   <div class="brand"><img src="/favicon.svg" alt="Vault Wendi"><div><h1>Vault Wendi</h1><p>Brankas kata sandi</p></div></div>
   <nav class="nav">
-   <button id="nav-items" class="active" onclick="showSection('items')"><span class="ico">🗄️</span> Item Vault</button>
-   <button id="nav-agents" onclick="showSection('agents')"><span class="ico">🤖</span> Agent Terhubung</button>
-   <button id="nav-keys" onclick="showSection('keys')"><span class="ico">🔑</span> API Key MCP</button>
+   <button id="nav-items" class="active" onclick="showSection('items')"><span class="ico"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M12 8v2M12 14v2M8 12h2M14 12h2"/></svg></span> Item Vault</button>
+   <button id="nav-agents" onclick="showSection('agents')"><span class="ico"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="14" r="1" fill="currentColor"/><circle cx="15" cy="14" r="1" fill="currentColor"/><path d="M9 17h6"/></svg></span> Agent Terhubung</button>
+   <button id="nav-keys" onclick="showSection('keys')"><span class="ico"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 4l3 3M14 7l3 3"/></svg></span> API Key MCP</button>
   </nav>
   <div class="side-foot">
    <div class="user-chip"><span class="avatar" id="avatar">W</span><span id="user-email"></span></div>
    <div class="row">
-    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Mode gelap/terang">🌙</button>
+    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Mode gelap/terang"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg></button>
     <button class="ghost" style="flex:1" onclick="logout()">Keluar</button>
    </div>
   </div>
@@ -173,7 +174,7 @@ button.mini:hover{color:var(--accent);border-color:var(--accent)}
 
    <div class="stats" id="stats"></div>
    <div class="toolbar">
-    <div class="search"><input id="q" placeholder="🔎  Cari item…" oninput="renderItems()"></div>
+    <div class="search"><span class="search-ico"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span><input id="q" placeholder="Cari item…" oninput="renderItems()"></div>
     <select id="filter-type" onchange="renderItems()">
      <option value="">Semua tipe</option><option value="login">Login</option>
      <option value="api_key">API key model</option><option value="env">Env</option>
@@ -215,9 +216,10 @@ const enc=new TextEncoder(), dec=new TextDecoder();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const $=id=>document.getElementById(id);
+const ICONS={vault:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M12 8v2M12 14v2M8 12h2M14 12h2"/></svg>',bot:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="14" r="1" fill="currentColor"/><circle cx="15" cy="14" r="1" fill="currentColor"/><path d="M9 17h6"/></svg>',key:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 4l3 3M14 7l3 3"/></svg>',moon:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>',sun:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',search:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',lock:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1" fill="currentColor"/></svg>',sliders:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h13M21 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="19" cy="18" r="2"/></svg>',plug:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></svg>',note:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>',box:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>',check:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',x:'<svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'};
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200);}
-function copyText(v,label){navigator.clipboard.writeText(v).then(()=>toast((label||'Nilai')+' tersalin ✓'));}
-function applyTheme(t){document.documentElement.dataset.theme=t;localStorage.setItem('vtheme',t);const b=$('theme-btn');if(b)b.textContent=t==='light'?'☀️':'🌙';}
+function copyText(v,label){navigator.clipboard.writeText(v).then(()=>toast((label||'Nilai')+' tersalin'));}
+function applyTheme(t){document.documentElement.dataset.theme=t;localStorage.setItem('vtheme',t);const b=$('theme-btn');if(b)b.innerHTML=t==='light'?ICONS.sun:ICONS.moon;}
 function toggleTheme(){applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light');}
 applyTheme(localStorage.getItem('vtheme')||'dark');
 function showSection(name){for(const s of ['items','agents','keys']){$('sec-'+s).classList.toggle('active',s===name);$('nav-'+s).classList.toggle('active',s===name);}}
@@ -248,7 +250,7 @@ async function login(){try{const email=$('email').value.trim().toLowerCase(),pw=
 function logout(){token='';key=null;localStorage.removeItem('vt');location.reload();}
 function showForm(){$('form').style.display='block';$('form-title').textContent=editId?'Ubah item':'Item baru';$('form').scrollIntoView({behavior:'smooth',block:'start'});}
 const TYPE_LABEL={login:'Login',api_key:'API key',env:'Env',mcp:'MCP',note:'Catatan',custom:'Custom'};
-const TYPE_ICON={login:'🔐',api_key:'🗝️',env:'⚙️',mcp:'🧩',note:'📝',custom:'📦'};
+const TYPE_ICON={login:ICONS.lock,api_key:ICONS.key,env:ICONS.sliders,mcp:ICONS.plug,note:ICONS.note,custom:ICONS.box};
 const TEMPLATES={
  login:[['Username','',0],['Kata sandi','',1],['Catatan','',0]],
  api_key:[['Provider','',0],['Base URL','',0],['Model','',0],['API Key','',1],['Catatan','',0]],
@@ -272,7 +274,7 @@ function addFieldRow(label='',value='',secret=false){
  row.innerHTML='<input class="fl fl-in" placeholder="Nama field">'+
   '<input class="fv fv-in" placeholder="Nilai">'+
   '<label class="check"><input type="checkbox" class="fs"> rahasia</label>'+
-  '<button type="button" class="mini" title="Hapus field">✕</button>';
+  '<button type="button" class="mini" title="Hapus field">'+ICONS.x+'</button>';
  row.querySelector('.fl').value=label;row.querySelector('.fv').value=value;
  row.querySelector('.fs').checked=!!secret;
  row.querySelector('button').onclick=()=>row.remove();
@@ -292,7 +294,7 @@ async function saveItem(){
  const e=await encryptItem(obj);
  if(editId) await api('/api/items/'+editId,{method:'PUT',body:JSON.stringify(e)});
  else await api('/api/items',{method:'POST',body:JSON.stringify(e)});
- editId=null;$('form').style.display='none';toast('Item tersimpan ✓');loadItems();}
+ editId=null;$('form').style.display='none';toast('Item tersimpan');loadItems();}
 function fillForm(o){$('f-type').value=itemType(o);$('f-name').value=o.name||'';
  $('f-fields').innerHTML='';
  normFields(o).forEach(f=>addFieldRow(f.label,f.value,f.secret));showForm();}
@@ -315,7 +317,7 @@ function renderItems(){renderStats();const box=$('items');box.innerHTML='';
   div.innerHTML='<div class="card-head"><span class="type-ico"></span><div><h3></h3><span class="badge"></span></div></div>'+
    '<div class="flist"></div>'+
    '<div class="card-actions"><button class="ghost" style="flex:1">Ubah</button><button class="danger-ghost">Hapus</button></div>';
-  div.querySelector('.type-ico').textContent=TYPE_ICON[t];
+  div.querySelector('.type-ico').innerHTML=TYPE_ICON[t];
   div.querySelector('h3').textContent=o.name||'(tanpa nama)';
   div.querySelector('.badge').textContent=TYPE_LABEL[t];
   const list=div.querySelector('.flist');
@@ -335,7 +337,7 @@ function renderItems(){renderStats();const box=$('items');box.innerHTML='';
   u.onclick=()=>{editId=id;fillForm(o);};
   d.onclick=async()=>{if(confirm('Hapus item ini?')){await api('/api/items/'+id,{method:'DELETE'});toast('Item dihapus');loadItems();}};
   box.appendChild(div);}
- if(!shown) box.innerHTML='<div class="empty"><span class="big">🗄️</span>'+(allItems.length?'Tidak ada item yang cocok dengan pencarian/filter.':'Vault masih kosong. Tekan <b>+ Tambah item</b> untuk mulai.')+'</div>';}
+ if(!shown) box.innerHTML='<div class="empty"><span class="big">'+ICONS.vault+'</span>'+(allItems.length?'Tidak ada item yang cocok dengan pencarian/filter.':'Vault masih kosong. Tekan <b>+ Tambah item</b> untuk mulai.')+'</div>';}
 async function createKey(){try{const r=await api('/api/api-keys',{method:'POST',body:JSON.stringify({name:$('k-name').value||'MCP'})});
  $('k-new').innerHTML='<b>Simpan sekarang, hanya tampil sekali:</b><br>';const s=document.createElement('span');s.textContent=r.apiKey;$('k-new').appendChild(s);
  const b=document.createElement('button');b.className='mini';b.style.marginLeft='10px';b.textContent='Salin API key';b.onclick=()=>copyText(r.apiKey,'API key');$('k-new').appendChild(b);
@@ -364,18 +366,18 @@ async function createPairing(){try{
  loadAgents();}catch(e){$('a-new').textContent='Gagal: '+e.message;}}
 async function loadAgents(){try{const {agents}=await api('/api/agents');const box=$('agents');box.innerHTML='';
  for(const k of agents){const div=document.createElement('div');div.className='card';
-  div.innerHTML='<span class="type-ico">🤖</span><div class="grow"><h3 style="margin:0"></h3><small></small></div><button class="danger-ghost">Cabut akses agent</button>';
+  div.innerHTML='<span class="type-ico">'+ICONS.bot+'</span><div class="grow"><h3 style="margin:0"></h3><small></small></div><button class="danger-ghost">Cabut akses agent</button>';
   div.querySelector('h3').textContent=k.name;div.querySelector('small').textContent=k.prefix+'… · terhubung '+k.created+(k.last_used?' · terakhir dipakai '+k.last_used:'');
   div.querySelector('button').onclick=async()=>{if(confirm('Cabut akses agent ini? Agent langsung ditolak server.')){await api('/api/api-keys/'+k.id,{method:'DELETE'});toast('Akses agent dicabut');loadAgents();}};
   box.appendChild(div);}
- if(!agents.length) box.innerHTML='<div class="empty"><span class="big">🤖</span>Belum ada agent terhubung lewat pairing.</div>';}catch(e){}}
+ if(!agents.length) box.innerHTML='<div class="empty"><span class="big">'+ICONS.bot+'</span>Belum ada agent terhubung lewat pairing.</div>';}catch(e){}}
 async function loadKeys(){try{const {keys}=await api('/api/api-keys');const box=$('keys');box.innerHTML='';let n=0;
  for(const k of keys.filter(k=>k.kind!=='agent')){n++;const div=document.createElement('div');div.className='card';
-  div.innerHTML='<span class="type-ico">🔑</span><div class="grow"><h3 style="margin:0"></h3><small></small></div><button class="danger-ghost">Cabut key</button>';
+  div.innerHTML='<span class="type-ico">'+ICONS.key+'</span><div class="grow"><h3 style="margin:0"></h3><small></small></div><button class="danger-ghost">Cabut key</button>';
   div.querySelector('h3').textContent=k.name;div.querySelector('small').textContent=k.prefix+'… · dibuat '+k.created+(k.last_used?' · terakhir dipakai '+k.last_used:'');
   div.querySelector('button').onclick=async()=>{if(confirm('Cabut API key ini? Agen yang memakainya langsung ditolak.')){await api('/api/api-keys/'+k.id,{method:'DELETE'});toast('API key dicabut');loadKeys();}};
   box.appendChild(div);}
- if(!n) box.innerHTML='<div class="empty"><span class="big">🔑</span>Belum ada API key. Buat satu untuk MCP/agen.</div>';}catch(e){}}
+ if(!n) box.innerHTML='<div class="empty"><span class="big">'+ICONS.key+'</span>Belum ada API key. Buat satu untuk MCP/agen.</div>';}catch(e){}}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&$('auth').style.display!=='none'&&document.activeElement&&document.activeElement.id!=='email')login();});
 </script></body></html>
 `;
