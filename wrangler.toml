@@ -7,3 +7,6 @@ compatibility_date = "2026-11-21"
 binding = "DB"
 database_name = "vault-db"
 database_id = "ee9c9f35-a81a-477b-bee0-66f1461f34c6"
+
+# Domain kustom: vault.wesh.my.id (Workers Custom Domain, dipasang via API 26 Des 2026).
+# Alamat workers.dev tetap aktif. Deploy produksi memakai deploy.py (API v4).
