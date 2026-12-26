@@ -2,70 +2,225 @@
 // Enkripsi hanya di browser. Server hanya menyimpan ciphertext + hash auth.
 const HTML = `<!doctype html><html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vault Wendi</title>
-<meta name="theme-color" content="#0f172a">
+<title>Vault Wendi — Brankas Kata Sandi</title>
+<meta name="theme-color" content="#0b1220">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;background:#0f172a;color:#e2e8f0}
-input,textarea,button,select{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;box-sizing:border-box}
-button{background:#0b6e2f;border:0;font-weight:600;cursor:pointer}.warn{background:#7f1d1d;padding:12px;border-radius:8px}
-.card{background:#1e293b;padding:12px;border-radius:8px;margin:8px 0}.row{display:flex;gap:8px}.row button{width:auto;flex:1}
-.badge{display:inline-block;background:#334155;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:6px}
-small{color:#94a3b8}</style></head><body>
-<h1>🔐 Vault Wendi</h1>
-<p class="warn"><b>Peringatan:</b> kata sandi utama tidak pernah dikirim ke server dan tidak bisa direset.
-Kalau kata sandi utama hilang, vault hilang selamanya.</p>
-<div id="auth">
-<input id="email" type="email" placeholder="Email" autocomplete="username">
-<input id="pw" type="password" placeholder="Kata sandi utama" autocomplete="current-password">
-<div class="row"><button onclick="login()">Masuk</button><button onclick="register()">Daftar</button></div>
-<p id="msg"></p></div>
-<div id="app" style="display:none">
-<div class="row"><button onclick="editId=null;applyTemplate();showForm()">+ Tambah item</button><button onclick="logout()">Keluar</button></div>
-<div id="form" style="display:none">
-<select id="f-type" onchange="applyTemplate()">
-<option value="login">Template: Login / kata sandi</option>
-<option value="api_key">Template: API key model</option>
-<option value="env">Template: Variabel environment</option>
-<option value="mcp">Template: Konfigurasi MCP</option>
-<option value="note">Template: Catatan</option>
-<option value="custom">Kosong / custom</option></select>
-<input id="f-name" placeholder="Nama item (mis. Gmail / Kitani / Composio)">
-<div id="f-fields"></div>
-<button type="button" onclick="addFieldRow()">+ Tambah field</button>
-<small>Field bebas: nama + nilai, centang rahasia agar disembunyikan dan ada tombol salin. Template hanya pintasan — semua field bisa diubah/dihapus/ditambah.</small>
-<button onclick="saveItem()">Simpan (terenkripsi di browser)</button></div>
-<div class="row"><input id="q" placeholder="Cari item…" oninput="renderItems()" style="flex:2">
-<select id="filter-type" onchange="renderItems()" style="flex:1">
-<option value="">Semua tipe</option><option value="login">Login</option>
-<option value="api_key">API key model</option><option value="env">Env</option>
-<option value="mcp">MCP</option><option value="note">Catatan</option><option value="custom">Custom</option></select></div>
-<div id="items"></div>
-<h2>Agent terhubung</h2>
-<p><small>Tambah agent (Hermes/AX/dll) tanpa mengetik kata sandi utama di VM:
-buat kode pairing, lalu jalankan 1 perintah installer di VM agent.
-Kode berlaku <b>10 menit, sekali pakai</b>, dan setara akses penuh —
-jangan bagikan. Kunci vault terenkripsi oleh kode itu; server hanya
-menyimpan ciphertext. Cabut akses per agent di daftar bawah ini.</small></p>
-<input id="a-name" placeholder="Nama agent (mis. Hermes vm-17-2)">
-<button onclick="createPairing()">Tambah Agent</button>
-<p id="a-new" style="word-break:break-all"></p>
-<div id="agents"></div>
-<h2>API key untuk MCP / agen</h2>
-<p><small>API key hanya untuk <b>autentikasi</b> ke API. Dekripsi item tetap butuh
-kata sandi utama lokal di MCP — API key saja tidak bisa membuka isi vault.
-Key hanya tampil sekali; server hanya menyimpan hash-nya.</small></p>
-<input id="k-name" placeholder="Nama key (mis. MCP AX)">
-<button onclick="createKey()">Buat API key</button>
-<p id="k-new" style="word-break:break-all"></p>
-<div id="keys"></div></div>
+<style>
+:root{--bg:#0b1220;--bg2:#0f172a;--panel:#111c30;--panel2:#16233c;--line:#223354;--text:#e8eef8;--muted:#93a5c4;--accent:#22c55e;--accent2:#16a34a;--accent-ink:#04160a;--danger:#f87171;--warn-bg:#3a1414;--warn-line:#7f1d1d;--shadow:0 18px 45px rgba(0,0,0,.45);--radius:16px}
+html[data-theme="light"]{--bg:#eef2f7;--bg2:#e6edf6;--panel:#ffffff;--panel2:#f4f7fb;--line:#d7e0ee;--text:#12203a;--muted:#5b6f8f;--accent:#16a34a;--accent2:#15803d;--accent-ink:#ffffff;--danger:#dc2626;--warn-bg:#fef2f2;--warn-line:#fecaca;--shadow:0 18px 40px rgba(15,40,80,.14)}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;background:radial-gradient(1100px 550px at 85% -10%,rgba(34,197,94,.16),transparent 60%),radial-gradient(800px 500px at -10% 110%,rgba(37,99,235,.14),transparent 55%),var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+a{color:var(--accent)}small{color:var(--muted)}
+/* ---------- Layout ---------- */
+.shell{display:flex;min-height:100vh}
+.sidebar{width:264px;flex:0 0 264px;background:linear-gradient(180deg,var(--panel),var(--bg2));border-right:1px solid var(--line);padding:22px 18px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:44px;height:44px;border-radius:12px}
+.brand h1{font-size:19px;margin:0;letter-spacing:.2px}
+.brand p{margin:0;font-size:12px;color:var(--muted)}
+.nav{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:var(--muted);padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer}
+.nav button:hover{background:var(--panel2);color:var(--text)}
+.nav button.active{background:rgba(34,197,94,.14);color:var(--accent)}
+.nav .ico{width:18px;height:18px;flex:0 0 18px}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.user-chip{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;word-break:break-all}
+.avatar{width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#0ea5e9);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.main{flex:1;min-width:0;padding:28px clamp(16px,4vw,44px) 60px;max-width:1180px;margin:0 auto;width:100%}
+.topbar{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.topbar h2{margin:0;font-size:24px}
+.topbar .sub{color:var(--muted);font-size:13px;width:100%;margin-top:-8px}
+.spacer{flex:1}
+/* ---------- Controls ---------- */
+input,textarea,select{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(34,197,94,.22)}
+label.flabel{display:block;font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+button.btn{background:linear-gradient(180deg,var(--accent),var(--accent2));color:var(--accent-ink);border:0;font-weight:700;padding:11px 18px;border-radius:11px;cursor:pointer;font-size:14px;box-shadow:0 8px 20px rgba(22,163,74,.28)}
+button.btn:hover{filter:brightness(1.07)}
+button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);font-weight:600;padding:10px 16px;border-radius:11px;cursor:pointer;font-size:14px}
+button.ghost:hover{border-color:var(--accent);color:var(--accent)}
+button.danger-ghost{background:transparent;color:var(--danger);border:1px solid var(--line);font-weight:600;padding:8px 14px;border-radius:10px;cursor:pointer;font-size:13px}
+button.danger-ghost:hover{border-color:var(--danger)}
+button.mini{background:var(--panel);color:var(--muted);border:1px solid var(--line);padding:4px 11px;border-radius:999px;cursor:pointer;font-size:12px;font-weight:600}
+button.mini:hover{color:var(--accent);border-color:var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{min-width:0}
+.warn{background:var(--warn-bg);border:1px solid var(--warn-line);padding:13px 15px;border-radius:12px;font-size:13.5px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow)}
+/* ---------- Auth ---------- */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{width:100%;max-width:430px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:34px 30px;box-shadow:var(--shadow)}
+.auth-card .brand{justify-content:center;text-align:left;margin-bottom:6px}
+.auth-card .tagline{text-align:center;color:var(--muted);font-size:13.5px;margin:4px 0 20px}
+.auth-card .row{margin-top:18px}.auth-card .row button{flex:1}
+#msg{min-height:20px;font-size:13.5px;color:var(--danger);text-align:center;margin:14px 0 0}
+.auth-foot{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
+/* ---------- Items ---------- */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.toolbar .search{flex:2 1 240px;position:relative}
+.toolbar select{flex:1 1 170px;width:auto}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:10px 16px;font-size:13px;color:var(--muted)}
+.stat b{color:var(--text);font-size:16px;margin-right:5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:17px 18px;box-shadow:0 8px 24px rgba(0,0,0,.16);display:flex;flex-direction:column;gap:10px;transition:transform .12s,border-color .12s}
+.card:hover{transform:translateY(-2px);border-color:rgba(34,197,94,.5)}
+.card-head{display:flex;align-items:center;gap:11px}
+.type-ico{width:40px;height:40px;flex:0 0 40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;background:rgba(34,197,94,.13)}
+.card-head h3{margin:0;font-size:15.5px;word-break:break-word}
+.badge{display:inline-block;background:rgba(34,197,94,.14);color:var(--accent);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700;letter-spacing:.3px;text-transform:uppercase}
+.flist{display:flex;flex-direction:column;gap:7px;border-top:1px dashed var(--line);padding-top:11px}
+.fline{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.fline .fl{color:var(--muted);flex:0 0 96px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;word-break:break-word}
+.fline .fv{flex:1;word-break:break-all;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.card-actions{display:flex;gap:8px;margin-top:auto;border-top:1px dashed var(--line);padding-top:12px}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:48px 16px;border:1.5px dashed var(--line);border-radius:var(--radius);background:var(--panel)}
+.empty .big{font-size:38px;display:block;margin-bottom:8px}
+/* ---------- Form ---------- */
+#form{margin-bottom:18px}
+.field-row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.field-row .fl-in{flex:1 1 130px}.field-row .fv-in{flex:2 1 180px}
+.check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap;cursor:pointer}
+.check input{width:auto;accent-color:var(--accent)}
+/* ---------- Sections ---------- */
+.section{display:none}.section.active{display:block}
+.sec-head{margin:0 0 6px;font-size:20px}
+.sec-desc{color:var(--muted);font-size:13.5px;margin:0 0 16px;max-width:720px}
+.newbox{word-break:break-all;background:var(--panel2);border:1px solid var(--accent);border-radius:12px;padding:13px 15px;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin:14px 0}
+.newbox:empty{display:none}
+.list{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.list .card{flex-direction:row;align-items:center;flex-wrap:wrap}
+.list .grow{flex:1;min-width:200px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,80px);background:var(--panel);color:var(--text);border:1px solid var(--accent);padding:11px 20px;border-radius:999px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow);transition:transform .25s;z-index:50;opacity:0}
+#toast.show{transform:translate(-50%,0);opacity:1}
+.theme-btn{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font-size:17px}
+/* ---------- Responsif ---------- */
+@media(max-width:820px){
+ .shell{flex-direction:column}
+ .sidebar{width:100%;flex:none;height:auto;position:static;flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 16px}
+ .brand h1{font-size:17px}.brand p{display:none}
+ .nav{flex-direction:row;flex-wrap:wrap;margin:0}
+ .nav button{width:auto;padding:8px 11px;font-size:13px}
+ .side-foot{margin:0 0 0 auto;flex-direction:row;align-items:center}
+ .user-chip{display:none}
+ .main{padding:20px 14px 50px}
+ .grid{grid-template-columns:1fr}
+ .fline .fl{flex-basis:80px}
+}
+</style></head><body>
+
+<div id="auth" class="auth-wrap">
+ <div class="auth-card">
+  <div class="brand"><img src="/favicon.svg" alt="Vault Wendi"><div><h1>Vault Wendi</h1><p>Brankas kata sandi pribadi</p></div></div>
+  <p class="tagline">Terenkripsi ujung-ke-ujung di browser Anda.<br>Server tidak pernah melihat isi vault.</p>
+  <p class="warn"><b>Peringatan:</b> kata sandi utama tidak pernah dikirim ke server dan tidak bisa direset. Kalau kata sandi utama hilang, vault hilang selamanya.</p>
+  <label class="flabel" for="email">Email</label>
+  <input id="email" type="email" placeholder="nama@email.com" autocomplete="username">
+  <label class="flabel" for="pw">Kata sandi utama</label>
+  <input id="pw" type="password" placeholder="Minimal 10 karakter" autocomplete="current-password">
+  <div class="row"><button class="btn" onclick="login()">Masuk</button><button class="ghost" onclick="register()">Daftar</button></div>
+  <p id="msg"></p>
+  <p class="auth-foot">AES-GCM 256-bit · PBKDF2 600.000 iterasi · zero-knowledge</p>
+ </div>
+</div>
+
+<div id="app" class="shell" style="display:none">
+ <aside class="sidebar">
+  <div class="brand"><img src="/favicon.svg" alt="Vault Wendi"><div><h1>Vault Wendi</h1><p>Brankas kata sandi</p></div></div>
+  <nav class="nav">
+   <button id="nav-items" class="active" onclick="showSection('items')"><span class="ico">🗄️</span> Item Vault</button>
+   <button id="nav-agents" onclick="showSection('agents')"><span class="ico">🤖</span> Agent Terhubung</button>
+   <button id="nav-keys" onclick="showSection('keys')"><span class="ico">🔑</span> API Key MCP</button>
+  </nav>
+  <div class="side-foot">
+   <div class="user-chip"><span class="avatar" id="avatar">W</span><span id="user-email"></span></div>
+   <div class="row">
+    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Mode gelap/terang">🌙</button>
+    <button class="ghost" style="flex:1" onclick="logout()">Keluar</button>
+   </div>
+  </div>
+ </aside>
+
+ <main class="main">
+  <section id="sec-items" class="section active">
+   <div class="topbar"><h2>Item Vault</h2><span class="spacer"></span>
+    <button class="btn" onclick="editId=null;applyTemplate();showForm()">+ Tambah item</button>
+    <p class="sub">Semua item terenkripsi di browser sebelum dikirim ke server.</p></div>
+
+   <div id="form" class="panel" style="display:none">
+    <h3 style="margin:0" id="form-title">Item baru</h3>
+    <label class="flabel" for="f-type">Template</label>
+    <select id="f-type" onchange="applyTemplate()">
+     <option value="login">Login / kata sandi</option>
+     <option value="api_key">API key model</option>
+     <option value="env">Variabel environment</option>
+     <option value="mcp">Konfigurasi MCP</option>
+     <option value="note">Catatan</option>
+     <option value="custom">Kosong / custom</option></select>
+    <label class="flabel" for="f-name">Nama item</label>
+    <input id="f-name" placeholder="Mis. Gmail / Kitani / Composio">
+    <label class="flabel">Field</label>
+    <div id="f-fields"></div>
+    <button type="button" class="ghost" onclick="addFieldRow()">+ Tambah field</button>
+    <p><small>Field bebas: nama + nilai, centang rahasia agar disembunyikan dan ada tombol salin. Template hanya pintasan — semua field bisa diubah/dihapus/ditambah.</small></p>
+    <div class="row">
+     <button class="btn" onclick="saveItem()">Simpan (terenkripsi di browser)</button>
+     <button class="ghost" onclick="document.getElementById('form').style.display='none'">Batal</button>
+    </div>
+   </div>
+
+   <div class="stats" id="stats"></div>
+   <div class="toolbar">
+    <div class="search"><input id="q" placeholder="🔎  Cari item…" oninput="renderItems()"></div>
+    <select id="filter-type" onchange="renderItems()">
+     <option value="">Semua tipe</option><option value="login">Login</option>
+     <option value="api_key">API key model</option><option value="env">Env</option>
+     <option value="mcp">MCP</option><option value="note">Catatan</option><option value="custom">Custom</option></select>
+   </div>
+   <div id="items" class="grid"></div>
+  </section>
+
+  <section id="sec-agents" class="section">
+   <h2 class="sec-head">Agent Terhubung</h2>
+   <p class="sec-desc">Tambah agent (Hermes/AX/dll) tanpa mengetik kata sandi utama di VM: buat kode pairing, lalu jalankan 1 perintah installer di VM agent. Kode berlaku <b>10 menit, sekali pakai</b>, dan setara akses penuh — jangan bagikan. Kunci vault terenkripsi oleh kode itu; server hanya menyimpan ciphertext. Cabut akses per agent di daftar bawah ini.</p>
+   <div class="panel">
+    <label class="flabel" for="a-name" style="margin-top:0">Nama agent</label>
+    <div class="row"><input id="a-name" placeholder="Mis. Hermes vm-17-2" style="flex:2">
+    <button class="btn" onclick="createPairing()">Tambah Agent</button></div>
+    <p id="a-new" class="newbox"></p>
+   </div>
+   <div id="agents" class="list"></div>
+  </section>
+
+  <section id="sec-keys" class="section">
+   <h2 class="sec-head">API Key untuk MCP / Agen</h2>
+   <p class="sec-desc">API key hanya untuk <b>autentikasi</b> ke API. Dekripsi item tetap butuh kata sandi utama lokal di MCP — API key saja tidak bisa membuka isi vault. Key hanya tampil sekali; server hanya menyimpan hash-nya.</p>
+   <div class="panel">
+    <label class="flabel" for="k-name" style="margin-top:0">Nama key</label>
+    <div class="row"><input id="k-name" placeholder="Mis. MCP AX" style="flex:2">
+    <button class="btn" onclick="createKey()">Buat API key</button></div>
+    <p id="k-new" class="newbox"></p>
+   </div>
+   <div id="keys" class="list"></div>
+  </section>
+ </main>
+</div>
+<div id="toast"></div>
+
 <script>
 const ITER=600000; let token=localStorage.getItem('vt')||'', key=null, editId=null, keyBitsB64=null, userEmail='';
 const enc=new TextEncoder(), dec=new TextDecoder();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const $=id=>document.getElementById(id);
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200);}
+function copyText(v,label){navigator.clipboard.writeText(v).then(()=>toast((label||'Nilai')+' tersalin ✓'));}
+function applyTheme(t){document.documentElement.dataset.theme=t;localStorage.setItem('vtheme',t);const b=$('theme-btn');if(b)b.textContent=t==='light'?'☀️':'🌙';}
+function toggleTheme(){applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light');}
+applyTheme(localStorage.getItem('vtheme')||'dark');
+function showSection(name){for(const s of ['items','agents','keys']){$('sec-'+s).classList.toggle('active',s===name);$('nav-'+s).classList.toggle('active',s===name);}}
 async function derive(pw,salt,iter){
  const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,256);
@@ -75,23 +230,25 @@ async function derive(pw,salt,iter){
  return {authHash:b64(auth),aes,bitsB64:b64(bits)};}
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})}});
  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||r.status); return d;}
-const $=id=>document.getElementById(id);
 async function register(){try{const email=$('email').value.trim().toLowerCase(),pw=$('pw').value;
  if(pw.length<10) throw new Error('Kata sandi utama minimal 10 karakter');
  const salt=crypto.getRandomValues(new Uint8Array(16));
  const d=await derive(pw,salt,ITER);
  await api('/api/register',{method:'POST',body:JSON.stringify({email,salt:b64(salt),iterations:ITER,authHash:d.authHash})});
- $('msg').textContent='Terdaftar. Silakan Masuk.';}catch(e){$('msg').textContent=e.message;}}
+ $('msg').style.color='var(--accent)';$('msg').textContent='Terdaftar. Silakan Masuk.';}catch(e){$('msg').style.color='var(--danger)';$('msg').textContent=e.message;}}
 async function login(){try{const email=$('email').value.trim().toLowerCase(),pw=$('pw').value;
  const pre=await api('/api/prelogin?email='+encodeURIComponent(email));
  const d=await derive(pw,unb64(pre.salt),pre.iterations);
  const r=await api('/api/login',{method:'POST',body:JSON.stringify({email,authHash:d.authHash})});
  token=r.token; localStorage.setItem('vt',token); key=d.aes; keyBitsB64=d.bitsB64; userEmail=email;
- $('auth').style.display='none'; $('app').style.display='block'; loadItems(); loadKeys(); loadAgents();
-}catch(e){$('msg').textContent='Gagal masuk: '+e.message;}}
+ $('auth').style.display='none'; $('app').style.display='flex';
+ $('user-email').textContent=email;$('avatar').textContent=(email[0]||'W').toUpperCase();
+ loadItems(); loadKeys(); loadAgents();
+}catch(e){$('msg').style.color='var(--danger)';$('msg').textContent='Gagal masuk: '+e.message;}}
 function logout(){token='';key=null;localStorage.removeItem('vt');location.reload();}
-function showForm(){$('form').style.display='block';}
+function showForm(){$('form').style.display='block';$('form-title').textContent=editId?'Ubah item':'Item baru';$('form').scrollIntoView({behavior:'smooth',block:'start'});}
 const TYPE_LABEL={login:'Login',api_key:'API key',env:'Env',mcp:'MCP',note:'Catatan',custom:'Custom'};
+const TYPE_ICON={login:'🔐',api_key:'🗝️',env:'⚙️',mcp:'🧩',note:'📝',custom:'📦'};
 const TEMPLATES={
  login:[['Username','',0],['Kata sandi','',1],['Catatan','',0]],
  api_key:[['Provider','',0],['Base URL','',0],['Model','',0],['API Key','',1],['Catatan','',0]],
@@ -100,8 +257,6 @@ const TEMPLATES={
  note:[['Catatan','',0]],
  custom:[]};
 let allItems=[];
-// Normalisasi: item lama {username,password,notes} (tanpa type/fields)
-// dipetakan ke daftar field; item baru menyimpan fields apa adanya.
 function normFields(o){
  if(Array.isArray(o.fields)) return o.fields.map(f=>({label:String(f.label||''),value:String(f.value??''),secret:!!f.secret}));
  const out=[];const push=(label,value,secret)=>{if(value)out.push({label,value:String(value),secret:!!secret});};
@@ -113,11 +268,11 @@ function normFields(o){
  return out;}
 function itemType(o){return TYPE_LABEL[o.type]?o.type:'login';}
 function addFieldRow(label='',value='',secret=false){
- const row=document.createElement('div');row.className='row';row.style.alignItems='center';
- row.innerHTML='<input class="fl" placeholder="Nama field" style="flex:1">'+
-  '<input class="fv" placeholder="Nilai" style="flex:2">'+
-  '<label style="white-space:nowrap"><input type="checkbox" class="fs" style="width:auto"> rahasia</label>'+
-  '<button type="button" style="flex:0">✕</button>';
+ const row=document.createElement('div');row.className='field-row';
+ row.innerHTML='<input class="fl fl-in" placeholder="Nama field">'+
+  '<input class="fv fv-in" placeholder="Nilai">'+
+  '<label class="check"><input type="checkbox" class="fs"> rahasia</label>'+
+  '<button type="button" class="mini" title="Hapus field">✕</button>';
  row.querySelector('.fl').value=label;row.querySelector('.fv').value=value;
  row.querySelector('.fs').checked=!!secret;
  row.querySelector('button').onclick=()=>row.remove();
@@ -130,14 +285,14 @@ async function encryptItem(obj){const iv=crypto.getRandomValues(new Uint8Array(1
 async function decryptItem(it){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(it.iv)},key,unb64(it.ciphertext));
  return JSON.parse(dec.decode(pt));}
 async function saveItem(){
- const fields=[...document.querySelectorAll('#f-fields .row')].map(r=>({
+ const fields=[...document.querySelectorAll('#f-fields .field-row')].map(r=>({
   label:r.querySelector('.fl').value.trim(),value:r.querySelector('.fv').value,
   secret:r.querySelector('.fs').checked})).filter(f=>f.label);
  const obj={type:$('f-type').value,name:$('f-name').value,fields};
  const e=await encryptItem(obj);
  if(editId) await api('/api/items/'+editId,{method:'PUT',body:JSON.stringify(e)});
  else await api('/api/items',{method:'POST',body:JSON.stringify(e)});
- editId=null;$('form').style.display='none';loadItems();}
+ editId=null;$('form').style.display='none';toast('Item tersimpan ✓');loadItems();}
 function fillForm(o){$('f-type').value=itemType(o);$('f-name').value=o.name||'';
  $('f-fields').innerHTML='';
  normFields(o).forEach(f=>addFieldRow(f.label,f.value,f.secret));showForm();}
@@ -145,34 +300,45 @@ async function loadItems(){const {items}=await api('/api/items');allItems=[];
  for(const it of items){let o;try{o=await decryptItem(it);}catch{o={name:'(tidak bisa didekripsi)'};}
   allItems.push({id:it.id,obj:o});}
  renderItems();}
-function renderItems(){const box=$('items');box.innerHTML='';
- const q=($('q').value||'').toLowerCase(),ft=$('filter-type').value;
+function renderStats(){const counts={};for(const {obj:o} of allItems){const t=itemType(o);counts[t]=(counts[t]||0)+1;}
+ let h='<span class="stat"><b>'+allItems.length+'</b>total item</span>';
+ for(const t of Object.keys(TYPE_LABEL)) if(counts[t]) h+='<span class="stat"><b>'+counts[t]+'</b>'+TYPE_LABEL[t]+'</span>';
+ $('stats').innerHTML=h;}
+function renderItems(){renderStats();const box=$('items');box.innerHTML='';
+ const q=($('q').value||'').toLowerCase(),ft=$('filter-type').value;let shown=0;
  for(const {id,obj:o} of allItems){const t=itemType(o),fields=normFields(o);
   if(ft&&t!==ft) continue;
   const hay=((o.name||'')+' '+fields.filter(f=>!f.secret).map(f=>f.label+' '+f.value).join(' ')).toLowerCase();
   if(q&&!hay.includes(q)) continue;
+  shown++;
   const div=document.createElement('div');div.className='card';
-  div.innerHTML='<b></b><span class="badge"></span><div class="flist"></div>'+
-   '<div class="row"><button>Ubah</button><button>Hapus</button></div>';
-  div.querySelector('b').textContent=o.name||'';
+  div.innerHTML='<div class="card-head"><span class="type-ico"></span><div><h3></h3><span class="badge"></span></div></div>'+
+   '<div class="flist"></div>'+
+   '<div class="card-actions"><button class="ghost" style="flex:1">Ubah</button><button class="danger-ghost">Hapus</button></div>';
+  div.querySelector('.type-ico').textContent=TYPE_ICON[t];
+  div.querySelector('h3').textContent=o.name||'(tanpa nama)';
   div.querySelector('.badge').textContent=TYPE_LABEL[t];
   const list=div.querySelector('.flist');
-  for(const f of fields){const line=document.createElement('div');
-   const lab=document.createElement('small');lab.textContent=f.label+': ';
-   const val=document.createElement('span');val.style.wordBreak='break-all';
-   val.textContent=f.secret?'••••••••':f.value;
+  if(!fields.length) list.innerHTML='<small>Tidak ada field.</small>';
+  for(const f of fields){const line=document.createElement('div');line.className='fline';
+   const lab=document.createElement('span');lab.className='fl';lab.textContent=f.label;
+   const val=document.createElement('span');val.className='fv';
+   val.textContent=f.secret?'••••••••••':(f.value||'—');
    line.append(lab,val);
-   if(f.value){const b=document.createElement('button');b.textContent='Salin';
-    b.style.cssText='width:auto;padding:2px 10px;margin-left:8px';
-    b.onclick=()=>navigator.clipboard.writeText(f.value);line.appendChild(b);}
+   if(f.secret&&f.value){const eye=document.createElement('button');eye.className='mini';eye.textContent='Tampil';
+    eye.onclick=()=>{const hidden=val.textContent.startsWith('•');val.textContent=hidden?f.value:'••••••••••';eye.textContent=hidden?'Sembunyi':'Tampil';};
+    line.appendChild(eye);}
+   if(f.value){const b=document.createElement('button');b.className='mini';b.textContent='Salin';
+    b.onclick=()=>copyText(f.value,f.label);line.appendChild(b);}
    list.appendChild(line);}
-  const [u,d]=div.querySelectorAll('.row button');
+  const [u,d]=div.querySelectorAll('.card-actions button');
   u.onclick=()=>{editId=id;fillForm(o);};
-  d.onclick=async()=>{if(confirm('Hapus item ini?')){await api('/api/items/'+id,{method:'DELETE'});loadItems();}};
-  box.appendChild(div);}}
+  d.onclick=async()=>{if(confirm('Hapus item ini?')){await api('/api/items/'+id,{method:'DELETE'});toast('Item dihapus');loadItems();}};
+  box.appendChild(div);}
+ if(!shown) box.innerHTML='<div class="empty"><span class="big">🗄️</span>'+(allItems.length?'Tidak ada item yang cocok dengan pencarian/filter.':'Vault masih kosong. Tekan <b>+ Tambah item</b> untuk mulai.')+'</div>';}
 async function createKey(){try{const r=await api('/api/api-keys',{method:'POST',body:JSON.stringify({name:$('k-name').value||'MCP'})});
  $('k-new').innerHTML='<b>Simpan sekarang, hanya tampil sekali:</b><br>';const s=document.createElement('span');s.textContent=r.apiKey;$('k-new').appendChild(s);
- const b=document.createElement('button');b.textContent='Salin API key';b.onclick=()=>navigator.clipboard.writeText(r.apiKey);$('k-new').appendChild(b);
+ const b=document.createElement('button');b.className='mini';b.style.marginLeft='10px';b.textContent='Salin API key';b.onclick=()=>copyText(r.apiKey,'API key');$('k-new').appendChild(b);
  loadKeys();}catch(e){$('k-new').textContent='Gagal: '+e.message;}}
 const b64url=b=>b64(b).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
 async function sha256hex(bytes){const h=await crypto.subtle.digest('SHA-256',bytes);
@@ -193,23 +359,27 @@ async function createPairing(){try{
  const cmd='curl -fsSL '+location.origin+'/install.py | python3 - '+code;
  $('a-new').innerHTML='<b>Jalankan di VM agent dalam 10 menit (sekali pakai):</b><br>';
  const s=document.createElement('span');s.textContent=cmd;$('a-new').appendChild(s);
- const b=document.createElement('button');b.textContent='Salin perintah installer';
- b.onclick=()=>navigator.clipboard.writeText(cmd);$('a-new').appendChild(b);
+ const b=document.createElement('button');b.className='mini';b.style.marginLeft='10px';b.textContent='Salin perintah installer';
+ b.onclick=()=>copyText(cmd,'Perintah installer');$('a-new').appendChild(b);
  loadAgents();}catch(e){$('a-new').textContent='Gagal: '+e.message;}}
 async function loadAgents(){try{const {agents}=await api('/api/agents');const box=$('agents');box.innerHTML='';
  for(const k of agents){const div=document.createElement('div');div.className='card';
-  div.innerHTML='<b></b><span class="badge">agent</span><br><small></small><div class="row"><button>Cabut akses agent</button></div>';
-  div.querySelector('b').textContent=k.name;div.querySelector('small').textContent=k.prefix+'… · terhubung '+k.created+(k.last_used?' · terakhir dipakai '+k.last_used:'');
-  div.querySelector('button').onclick=async()=>{if(confirm('Cabut akses agent ini? Agent langsung ditolak server.')){await api('/api/api-keys/'+k.id,{method:'DELETE'});loadAgents();}};
+  div.innerHTML='<span class="type-ico">🤖</span><div class="grow"><h3 style="margin:0"></h3><small></small></div><button class="danger-ghost">Cabut akses agent</button>';
+  div.querySelector('h3').textContent=k.name;div.querySelector('small').textContent=k.prefix+'… · terhubung '+k.created+(k.last_used?' · terakhir dipakai '+k.last_used:'');
+  div.querySelector('button').onclick=async()=>{if(confirm('Cabut akses agent ini? Agent langsung ditolak server.')){await api('/api/api-keys/'+k.id,{method:'DELETE'});toast('Akses agent dicabut');loadAgents();}};
   box.appendChild(div);}
- if(!agents.length) box.innerHTML='<small>Belum ada agent terhubung lewat pairing.</small>';}catch(e){}}
-async function loadKeys(){try{const {keys}=await api('/api/api-keys');const box=$('keys');box.innerHTML='';
- for(const k of keys.filter(k=>k.kind!=='agent')){const div=document.createElement('div');div.className='card';
-  div.innerHTML='<b></b><br><small></small><div class="row"><button>Cabut key</button></div>';
-  div.querySelector('b').textContent=k.name;div.querySelector('small').textContent=k.prefix+'… · dibuat '+k.created+(k.last_used?' · terakhir dipakai '+k.last_used:'');
-  div.querySelector('button').onclick=async()=>{if(confirm('Cabut API key ini? Agen yang memakainya langsung ditolak.')){await api('/api/api-keys/'+k.id,{method:'DELETE'});loadKeys();}};
-  box.appendChild(div);}}catch(e){}}
-</script></body></html>`;
+ if(!agents.length) box.innerHTML='<div class="empty"><span class="big">🤖</span>Belum ada agent terhubung lewat pairing.</div>';}catch(e){}}
+async function loadKeys(){try{const {keys}=await api('/api/api-keys');const box=$('keys');box.innerHTML='';let n=0;
+ for(const k of keys.filter(k=>k.kind!=='agent')){n++;const div=document.createElement('div');div.className='card';
+  div.innerHTML='<span class="type-ico">🔑</span><div class="grow"><h3 style="margin:0"></h3><small></small></div><button class="danger-ghost">Cabut key</button>';
+  div.querySelector('h3').textContent=k.name;div.querySelector('small').textContent=k.prefix+'… · dibuat '+k.created+(k.last_used?' · terakhir dipakai '+k.last_used:'');
+  div.querySelector('button').onclick=async()=>{if(confirm('Cabut API key ini? Agen yang memakainya langsung ditolak.')){await api('/api/api-keys/'+k.id,{method:'DELETE'});toast('API key dicabut');loadKeys();}};
+  box.appendChild(div);}
+ if(!n) box.innerHTML='<div class="empty"><span class="big">🔑</span>Belum ada API key. Buat satu untuk MCP/agen.</div>';}catch(e){}}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&$('auth').style.display!=='none'&&document.activeElement&&document.activeElement.id!=='email')login();});
+</script></body></html>
+`;
+
 
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json'}});
 async function sha256(s){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
