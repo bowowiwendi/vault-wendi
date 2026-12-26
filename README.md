@@ -1,7 +1,8 @@
 # Vault Wendi
 
 Prototipe password manager seperti 1Password, berjalan di Cloudflare Workers + D1.
-Live: https://vault-wendi.bowowiwendi.workers.dev
+Live: https://vault.wesh.my.id (domain kustom, dipasang 26 Des 2026)
+Cadangan: https://vault-wendi.bowowiwendi.workers.dev (tetap aktif)
 
 ## Arsitektur zero-knowledge
 
@@ -47,8 +48,10 @@ Skema dibuat otomatis saat request pertama.
 `deploy.py` adalah jalur deploy via API v4 yang dipakai di sini; kunci dibaca dari
 `~/workspace/.env` dan tidak pernah dicetak.
 
-Domain kustom (mis. `vault.wesh.my.id`) belum dipasang — menunggu persetujuan pemilik
-sebelum DNS diubah. Sementara memakai `workers.dev`.
+Domain kustom `vault.wesh.my.id` terpasang sebagai Workers Custom Domain
+(sertifikat gratis otomatis Cloudflare, zone wesh.my.id) sejak 26 Des 2026 atas
+perintah pemilik. Alamat `workers.dev` tetap aktif sebagai cadangan. Ikon UI
+memakai SVG inline, bukan emoji.
 
 ## Batas prototipe
 
